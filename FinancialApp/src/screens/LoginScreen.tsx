@@ -66,8 +66,13 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
         password: formData.password.trim(),
       });
       
-      // Store the token
+      // Store the token and user info
       await apiService.storeToken(response.token);
+      await apiService.storeUserInfo({
+        email: response.email,
+        username: response.username,
+        phoneNumber: response.phoneNumber || ''
+      });
       
       setIsLoading(false);
       Alert.alert('Success', `Welcome back, ${response.username}!`);
@@ -81,6 +86,40 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
 
   const handleForgotPassword = () => {
     Alert.alert('Forgot Password', 'Password reset functionality will be implemented');
+  };
+
+  const handleDemoLogin = async (user: 'ahmed' | 'mohannad') => {
+    setIsLoading(true);
+    
+    try {
+      let response;
+      if (user === 'ahmed') {
+        response = await apiService.login({
+          email: 'ahmed@example.com',
+          password: 'password123'
+        });
+      } else {
+        response = await apiService.login({
+          email: 'mohannd@gmail.com',
+          password: 'password123'
+        });
+      }
+      
+      // Store the token and user info
+      await apiService.storeToken(response.token);
+      await apiService.storeUserInfo({
+        email: response.email,
+        username: response.username,
+        phoneNumber: response.phoneNumber || ''
+      });
+      
+      setIsLoading(false);
+      Alert.alert('Success', `Welcome back, ${response.username}!`);
+      onLoginSuccess();
+    } catch (error) {
+      setIsLoading(false);
+      Alert.alert('Error', 'Demo login failed. Please try again.');
+    }
   };
 
   const handleSignUp = () => {
@@ -183,6 +222,24 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
               <TouchableOpacity style={styles.signUpButton} onPress={handleSignUp}>
                 <Text style={styles.signUpButtonText}>Create New Account</Text>
               </TouchableOpacity>
+
+              <View style={styles.demoSection}>
+                <Text style={styles.demoTitle}>Demo Users</Text>
+                <TouchableOpacity 
+                  style={styles.demoButton} 
+                  onPress={() => handleDemoLogin('ahmed')}
+                  disabled={isLoading}
+                >
+                  <Text style={styles.demoButtonText}>Login as Ahmed Hassan</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={styles.demoButton} 
+                  onPress={() => handleDemoLogin('mohannad')}
+                  disabled={isLoading}
+                >
+                  <Text style={styles.demoButtonText}>Login as Mohannad Kotb</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -317,6 +374,34 @@ const styles = StyleSheet.create({
     color: '#1e40af',
     fontSize: 16,
     fontWeight: '600',
+  },
+  demoSection: {
+    marginTop: 20,
+    paddingTop: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  demoTitle: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 15,
+    fontWeight: '600',
+  },
+  demoButton: {
+    backgroundColor: '#f3f4f6',
+    borderRadius: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#d1d5db',
+  },
+  demoButtonText: {
+    color: '#374151',
+    fontSize: 14,
+    fontWeight: '500',
+    textAlign: 'center',
   },
 });
 

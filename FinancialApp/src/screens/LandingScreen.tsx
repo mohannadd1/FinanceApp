@@ -7,10 +7,11 @@ import {
   Alert,
   ScrollView,
   Dimensions,
+  FlatList,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
-import apiService from '../services/api';
+import apiService, { Transaction } from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -20,7 +21,6 @@ interface LandingScreenProps {
   onNavigateToTransactions: () => void;
   onNavigateToTransfer: () => void;
   onNavigateToBills: () => void;
-  onNavigateToAccountManagement: () => void;
   onNavigateToBudgetTracker: () => void;
   onNavigateToSavingsGoals: () => void;
   onNavigateToNotifications: () => void;
@@ -33,7 +33,6 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
   onNavigateToTransactions, 
   onNavigateToTransfer, 
   onNavigateToBills,
-  onNavigateToAccountManagement,
   onNavigateToBudgetTracker,
   onNavigateToSavingsGoals,
   onNavigateToNotifications,
@@ -45,41 +44,111 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
     phoneNumber?: string;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [recentTransactions, setRecentTransactions] = useState<Transaction[]>([]);
+  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(3); // Mock unread count
 
   useEffect(() => {
     loadUserInfo();
+    loadRecentTransactions();
   }, []);
 
   const loadUserInfo = async () => {
     try {
       const token = await apiService.getStoredToken();
       if (token) {
-        // In a real app, you'd make an API call to get user info
-        // For now, we'll use the stored data from login/signup
-        setUserInfo({
-          email: 'user@example.com', // This would come from API
-          username: 'User',
-          phoneNumber: '+1234567890'
-        });
+        // Get user info from the stored token data
+        // The user info is stored when they login
+        const storedUserInfo = await apiService.getStoredUserInfo();
+        if (storedUserInfo) {
+          setUserInfo({
+            email: storedUserInfo.email,
+            username: storedUserInfo.username,
+            phoneNumber: storedUserInfo.phoneNumber
+          });
+        } else {
+          // Fallback to demo data if no stored info
+          setUserInfo({
+            email: 'ahmed@example.com',
+            username: 'Ahmed Hassan',
+            phoneNumber: '+20 10 1234 5678'
+          });
+        }
       } else {
         // Demo mode - use test user data
         setUserInfo({
-          email: 'test@example.com',
-          username: 'testuser',
-          phoneNumber: '+1234567890'
+          email: 'ahmed@example.com',
+          username: 'Ahmed Hassan',
+          phoneNumber: '+20 10 1234 5678'
         });
       }
     } catch (error) {
       console.error('Failed to load user info:', error);
       // Demo mode fallback
       setUserInfo({
-        email: 'test@example.com',
-        username: 'testuser',
-        phoneNumber: '+1234567890'
+        email: 'ahmed@example.com',
+        username: 'Ahmed Hassan',
+        phoneNumber: '+20 10 1234 5678'
       });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const loadRecentTransactions = async () => {
+    try {
+      setIsLoadingTransactions(true);
+      const transactions = await apiService.getTransactions();
+      // Get the 5 most recent transactions
+      setRecentTransactions(transactions.slice(0, 5));
+    } catch (error) {
+      console.error('Failed to load recent transactions:', error);
+    } finally {
+      setIsLoadingTransactions(false);
+    }
+  };
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'EGP',
+    }).format(amount);
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) {
+      return 'Today';
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return 'Yesterday';
+    } else {
+      return date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+    }
+  };
+
+  const getTransactionIcon = (category: string) => {
+    switch (category) {
+      case 'Transfer':
+        return 'swap-horiz';
+      case 'Bills':
+      case 'Utilities':
+        return 'receipt';
+      case 'Income':
+        return 'trending-up';
+      default:
+        return 'payment';
+    }
+  };
+
+  const getTransactionColor = (txnType: string) => {
+    return '#F44336';
   };
 
   const handleLogout = async () => {
@@ -135,13 +204,6 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
     },
     // Account Management
     {
-      title: 'My Accounts',
-      icon: 'account-balance',
-      color: '#f59e0b',
-      category: 'Management',
-      onPress: onNavigateToAccountManagement,
-    },
-    {
       title: 'Budget Tracker',
       icon: 'pie-chart',
       color: '#ec4899',
@@ -149,18 +211,11 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
       onPress: onNavigateToBudgetTracker,
     },
     {
-      title: 'Savings Goals',
+      title: 'Savings Wallet',
       icon: 'savings',
       color: '#06b6d4',
       category: 'Management',
       onPress: onNavigateToSavingsGoals,
-    },
-    {
-      title: 'Notifications',
-      icon: 'notifications',
-      color: '#8b5cf6',
-      category: 'Management',
-      onPress: onNavigateToNotifications,
     },
   ];
 
@@ -176,9 +231,9 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
     },
     {
       id: '2',
-      title: 'Credit Card',
+      title: 'Debit Card',
       description: 'Zero annual fee for first year',
-      icon: 'credit-card',
+      icon: 'account-balance',
       color: '#1e40af',
       discount: '0% Fee',
       validUntil: '2024-02-28',
@@ -228,6 +283,16 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
             <Text style={styles.userName}>{userInfo?.username || 'User'}</Text>
           </View>
           <View style={styles.headerActions}>
+            <TouchableOpacity style={styles.notificationButton} onPress={onNavigateToNotifications}>
+              <MaterialIcons name="notifications" size={24} color="#fff" />
+              {unreadNotifications > 0 && (
+                <View style={styles.notificationBadge}>
+                  <Text style={styles.notificationBadgeText}>
+                    {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
             <TouchableOpacity style={styles.settingsButton} onPress={onNavigateToSettings}>
               <MaterialIcons name="settings" size={24} color="#fff" />
             </TouchableOpacity>
@@ -292,13 +357,51 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
 
         {/* Recent Activity */}
         <View style={styles.recentActivityContainer}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <View style={styles.activityCard}>
-            <MaterialIcons name="info" size={24} color="#667eea" />
-            <Text style={styles.activityText}>
-              No recent activity. Start by exploring the quick actions above!
-            </Text>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <TouchableOpacity onPress={onNavigateToTransactions}>
+              <Text style={styles.viewAllText}>View All</Text>
+            </TouchableOpacity>
           </View>
+          
+          {isLoadingTransactions ? (
+            <View style={styles.activityCard}>
+              <MaterialIcons name="info" size={24} color="#667eea" />
+              <Text style={styles.activityText}>Loading transactions...</Text>
+            </View>
+          ) : recentTransactions.length > 0 ? (
+            <View style={styles.transactionsList}>
+              {recentTransactions.map((transaction, index) => (
+                <View key={transaction.id} style={styles.transactionItem}>
+                  <View style={[styles.transactionIcon, { backgroundColor: getTransactionColor(transaction.txnType) }]}>
+                    <MaterialIcons name={getTransactionIcon(transaction.category) as any} size={16} color="#fff" />
+                  </View>
+                  <View style={styles.transactionDetails}>
+                    <Text style={styles.transactionDescription} numberOfLines={1}>
+                      {transaction.description}
+                    </Text>
+                    <Text style={styles.transactionDate}>
+                      {formatDate(transaction.occurredAt)}
+                    </Text>
+                  </View>
+                  <Text style={[
+                    styles.transactionAmount,
+                    { color: getTransactionColor(transaction.txnType) }
+                  ]}>
+                    -
+                    {formatCurrency(transaction.amount)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.activityCard}>
+              <MaterialIcons name="info" size={24} color="#667eea" />
+              <Text style={styles.activityText}>
+                No recent activity. Start by exploring the quick actions above!
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* Offers Section */}
@@ -392,6 +495,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  notificationButton: {
+    padding: 8,
+    marginRight: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    position: 'relative',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    backgroundColor: '#F44336',
+    borderRadius: 10,
+    minWidth: 20,
+    height: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#1e3a8a',
+  },
+  notificationBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
   settingsButton: {
     padding: 8,
     marginRight: 8,
@@ -482,6 +610,17 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 20,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  viewAllText: {
+    color: '#667eea',
+    fontSize: 14,
+    fontWeight: '600',
+  },
   activityCard: {
     backgroundColor: '#fff',
     borderRadius: 12,
@@ -495,6 +634,44 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#444',
     lineHeight: 20,
+  },
+  transactionsList: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 8,
+  },
+  transactionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  transactionIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  transactionDetails: {
+    flex: 1,
+  },
+  transactionDescription: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 2,
+  },
+  transactionDate: {
+    fontSize: 12,
+    color: '#666',
+  },
+  transactionAmount: {
+    fontSize: 14,
+    fontWeight: 'bold',
   },
   appInfoContainer: {
     alignItems: 'center',

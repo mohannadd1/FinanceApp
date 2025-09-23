@@ -25,7 +25,6 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'credit' | 'debit'>('all');
 
   useEffect(() => {
     loadTransactions();
@@ -69,10 +68,10 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
 
   const getTransactionColor = (type: string) => {
     switch (type.toLowerCase()) {
-      case 'credit':
-        return '#4CAF50';
       case 'debit':
         return '#F44336';
+      case 'credit':
+        return '#4CAF50';
       default:
         return '#9E9E9E';
     }
@@ -105,24 +104,34 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
     yesterday.setDate(yesterday.getDate() - 1);
 
     if (date.toDateString() === today.toDateString()) {
-      return 'Today';
+      return 'Today ' + date.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit',
+        hour12: true 
+      });
     } else if (date.toDateString() === yesterday.toDateString()) {
-      return 'Yesterday';
+      return 'Yesterday ' + date.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit',
+        hour12: true 
+      });
     } else {
       return date.toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
+        year: 'numeric',
+      }) + ' ' + date.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit',
+        hour12: true 
       });
     }
   };
 
-  const filteredTransactions = transactions.filter(transaction => {
-    if (selectedFilter === 'all') return true;
-    return transaction.txnType.toLowerCase() === selectedFilter;
-  });
+  const filteredTransactions = transactions;
 
   const totalIncome = transactions
-    .filter(t => t.txnType.toLowerCase() === 'credit')
+    .filter(t => t.txnType.toLowerCase() === 'debit')
     .reduce((sum, t) => sum + t.amount, 0);
 
   const totalExpenses = transactions
@@ -138,12 +147,11 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
         <View style={styles.transactionInfo}>
           <Text style={styles.transactionDescription}>{item.description}</Text>
           <Text style={styles.transactionCategory}>{item.category}</Text>
-          <Text style={styles.transactionAccount}>Account ID: {item.accountId}</Text>
         </View>
         <View style={styles.transactionAmount}>
           <Text style={[
             styles.amountText,
-            { color: item.txnType.toLowerCase() === 'credit' ? '#4CAF50' : '#F44336' }
+            { color: getTransactionColor(item.txnType) }
           ]}>
             {formatCurrency(item.amount, 'EGP')}
           </Text>
@@ -182,19 +190,11 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
             <MaterialIcons name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Transactions</Text>
-          <TouchableOpacity style={styles.filterButton}>
-            <MaterialIcons name="filter-list" size={24} color="#fff" />
-          </TouchableOpacity>
+          <View style={styles.headerSpacer} />
         </View>
 
         {/* Summary Cards */}
         <View style={styles.summaryContainer}>
-          <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Total Credit</Text>
-            <Text style={[styles.summaryAmount, { color: '#4CAF50' }]}>
-              {formatCurrency(totalIncome, 'EGP')}
-            </Text>
-          </View>
           <View style={styles.summaryCard}>
             <Text style={styles.summaryLabel}>Total Debit</Text>
             <Text style={[styles.summaryAmount, { color: '#F44336' }]}>
@@ -203,44 +203,16 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
           </View>
         </View>
 
-        {/* Filter Buttons */}
-        <View style={styles.filterContainer}>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'all' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('all')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'all' && styles.activeFilterText]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'credit' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('credit')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'credit' && styles.activeFilterText]}>
-              Credit
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'debit' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('debit')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'debit' && styles.activeFilterText]}>
-              Debit
-            </Text>
-          </TouchableOpacity>
-        </View>
 
         {/* Transactions List */}
         <View style={styles.transactionsContainer}>
           <Text style={styles.sectionTitle}>
-            {selectedFilter === 'all' ? 'All Transactions' : 
-             selectedFilter === 'credit' ? 'Credit Transactions' : 'Debit Transactions'}
+            All Transactions
           </Text>
           <FlatList
             data={filteredTransactions}
             renderItem={renderTransaction}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
             scrollEnabled={false}
           />
@@ -289,10 +261,8 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
-  headerFilterButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  headerSpacer: {
+    width: 40,
   },
   summaryContainer: {
     flexDirection: 'row',
@@ -320,31 +290,6 @@ const styles = StyleSheet.create({
   summaryAmount: {
     fontSize: 16,
     fontWeight: 'bold',
-  },
-  filterContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginBottom: 16,
-  },
-  filterButton: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 18,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginHorizontal: 3,
-    alignItems: 'center',
-  },
-  activeFilter: {
-    backgroundColor: '#fff',
-  },
-  filterText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  activeFilterText: {
-    color: '#1e40af',
   },
   transactionsContainer: {
     marginHorizontal: 16,
@@ -392,10 +337,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#666',
     marginBottom: 2,
-  },
-  transactionAccount: {
-    fontSize: 11,
-    color: '#999',
   },
   transactionAmount: {
     alignItems: 'flex-end',

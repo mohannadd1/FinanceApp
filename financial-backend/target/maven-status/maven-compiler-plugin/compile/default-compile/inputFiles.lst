@@ -2,13 +2,17 @@ E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\model\Account.j
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\model\Transfer.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\service\AccountService.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\repository\UserRepository.java
+E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\security\JwtAuthenticationFilter.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\dto\TransferRequest.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\FinancialBackendApplication.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\dto\AuthResponse.java
+E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\service\BillService.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\repository\AccountRepository.java
+E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\controller\UserController.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\dto\SignUpRequest.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\controller\TransactionController.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\config\SecurityConfig.java
+E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\config\DataInitializer.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\model\User.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\service\TransactionService.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\model\Role.java
@@ -23,3 +27,4 @@ E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\security\Custom
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\repository\TransactionRepository.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\model\Transaction.java
 E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\security\JwtUtil.java
+E:\CAEAPP_Fresh\financial-backend\src\main\java\com\financialapp\controller\BillController.java

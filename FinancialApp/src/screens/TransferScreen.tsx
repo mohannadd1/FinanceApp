@@ -29,16 +29,14 @@ interface Contact {
 }
 
 const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
-  const [fromAccount, setFromAccount] = useState<Account | null>(null);
   const [toAccount, setToAccount] = useState<Account | null>(null);
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
-  const [showAccountPicker, setShowAccountPicker] = useState(false);
   const [showContactPicker, setShowContactPicker] = useState(false);
-  const [transferType, setTransferType] = useState<'internal' | 'external'>('internal');
   const [loadingAccounts, setLoadingAccounts] = useState(true);
 
   useEffect(() => {
@@ -51,27 +49,21 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
       const accountsData = await apiService.getAccounts();
       setAccounts(accountsData);
 
-      // Mock contacts for external transfers
-      setContacts([
-        {
-          id: '1',
-          name: 'Ahmed Hassan',
-          phone: '+20 10 1234 5678',
-          email: 'ahmed@example.com',
-        },
-        {
-          id: '2',
-          name: 'Fatma Ali',
-          phone: '+20 12 9876 5432',
-          email: 'fatma@example.com',
-        },
-        {
-          id: '3',
-          name: 'Mohamed Ibrahim',
-          phone: '+20 11 4567 8901',
-          email: 'mohamed@example.com',
-        },
-      ]);
+            // Mock contacts for external transfers (including both users)
+            setContacts([
+              {
+                id: '2',
+                name: 'Mohannad Kotb',
+                phone: '+20 10 1234 1234',
+                email: 'mohannd@gmail.com',
+              },
+              {
+                id: '1',
+                name: 'Ahmed Hassan',
+                phone: '+20 10 1234 5678',
+                email: 'ahmed@example.com',
+              },
+            ]);
     } catch (error) {
       console.error('Failed to load accounts:', error);
       Alert.alert('Error', 'Failed to load accounts. Please try again.');
@@ -87,9 +79,50 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
     }).format(amount);
   };
 
+  const formatPhoneNumber = (phone: string) => {
+    // Remove all non-digit characters
+    const cleaned = phone.replace(/\D/g, '');
+    
+    // Format as +20 XX XXXX XXXX for Egyptian numbers
+    if (cleaned.startsWith('20') && cleaned.length >= 10) {
+      const countryCode = cleaned.substring(0, 2);
+      const areaCode = cleaned.substring(2, 4);
+      const firstPart = cleaned.substring(4, 8);
+      const secondPart = cleaned.substring(8, 12);
+      return `+${countryCode} ${areaCode} ${firstPart} ${secondPart}`;
+    }
+    
+    // For other formats, just add spaces every 4 digits
+    if (cleaned.length > 0) {
+      return '+' + cleaned.replace(/(\d{2})(\d{2})(\d{4})(\d{4})/, '$1 $2 $3 $4');
+    }
+    
+    return phone;
+  };
+
   const handleTransfer = async () => {
-    if (!fromAccount || !toAccount || !amount) {
-      Alert.alert('Error', 'Please fill in all required fields');
+    if (!amount) {
+      Alert.alert('Error', 'Please enter an amount');
+      return;
+    }
+
+    // Validate phone number against database
+    let recipientUser = null;
+    if (phoneNumber) {
+      try {
+        const validationResult = await apiService.validatePhoneNumber(phoneNumber);
+        if (validationResult.exists && validationResult.user) {
+          recipientUser = validationResult.user;
+        } else {
+          Alert.alert('Error', 'Phone number not found in our system. Please enter a valid phone number.');
+          return;
+        }
+      } catch (error) {
+        Alert.alert('Error', 'Failed to validate phone number. Please try again.');
+        return;
+      }
+    } else if (!toAccount) {
+      Alert.alert('Error', 'Please enter a phone number');
       return;
     }
 
@@ -99,39 +132,49 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
       return;
     }
 
-    if (transferAmount > fromAccount.balance) {
-      Alert.alert('Error', 'Insufficient funds');
+    // Get the checking account (debit account)
+    const debitAccount = accounts.find(acc => acc.type.toLowerCase() === 'checking');
+    if (!debitAccount) {
+      Alert.alert('Error', 'No checking account found');
       return;
     }
 
-    if (fromAccount.id === toAccount.id) {
-      Alert.alert('Error', 'Cannot transfer to the same account');
+    if (transferAmount > debitAccount.balance) {
+      Alert.alert('Error', 'Insufficient funds');
       return;
     }
 
     setIsLoading(true);
 
     try {
+      // Use recipientUser from database validation or toAccount
+      const recipientContact = recipientUser || toAccount;
+
+      if (!recipientContact) {
+        Alert.alert('Error', 'Please enter a valid phone number');
+        return;
+      }
+
       const transferData: TransferRequest = {
-        fromAccountId: fromAccount.id,
-        toAccountId: toAccount.id,
+        fromAccountId: debitAccount.id,
+        toAccountId: recipientContact.id,
         amount: transferAmount,
-        description: description || undefined,
+        description: recipientContact.name,
       };
 
       const result = await apiService.transferMoney(transferData);
-      
+
       if (result.success) {
         Alert.alert(
           'Success',
-          `Transfer of ${formatCurrency(transferAmount, 'EGP')} completed successfully!`,
+          `Transfer of ${formatCurrency(transferAmount, 'EGP')} to ${recipientContact.name} completed successfully!`,
           [
             {
               text: 'OK',
               onPress: () => {
                 setAmount('');
                 setDescription('');
-                setFromAccount(null);
+                setPhoneNumber('');
                 setToAccount(null);
                 // Reload accounts to show updated balances
                 loadData();
@@ -196,83 +239,34 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
           </TouchableOpacity>
         </View>
 
-        {/* Transfer Type Selector */}
-        <View style={styles.typeSelector}>
-          <TouchableOpacity
-            style={[styles.typeButton, transferType === 'internal' && styles.activeTypeButton]}
-            onPress={() => setTransferType('internal')}
-          >
-            <MaterialIcons name="swap-horiz" size={20} color={transferType === 'internal' ? '#667eea' : '#fff'} />
-            <Text style={[styles.typeText, transferType === 'internal' && styles.activeTypeText]}>
-              Internal Transfer
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.typeButton, transferType === 'external' && styles.activeTypeButton]}
-            onPress={() => setTransferType('external')}
-          >
-            <MaterialIcons name="send" size={20} color={transferType === 'external' ? '#667eea' : '#fff'} />
-            <Text style={[styles.typeText, transferType === 'external' && styles.activeTypeText]}>
-              Send Money
-            </Text>
-          </TouchableOpacity>
+
+        {/* Phone Number Input */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Phone Number</Text>
+          {toAccount && (
+            <Text style={styles.contactName}>{toAccount.name}</Text>
+          )}
+          <View style={styles.phoneInputContainer}>
+            <TextInput
+              style={styles.phoneInput}
+              placeholder="Enter phone number"
+              placeholderTextColor="#999"
+              value={phoneNumber}
+              onChangeText={(text) => {
+                const formatted = formatPhoneNumber(text);
+                setPhoneNumber(formatted);
+              }}
+              keyboardType="phone-pad"
+            />
+            <TouchableOpacity
+              style={styles.contactButton}
+              onPress={() => setShowContactPicker(true)}
+            >
+              <MaterialIcons name="contacts" size={24} color="#667eea" />
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* From Account */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>From Account</Text>
-          <TouchableOpacity
-            style={styles.accountSelector}
-            onPress={() => setShowAccountPicker(true)}
-          >
-            {fromAccount ? (
-              <View style={styles.selectedAccount}>
-                <View style={[styles.accountIcon, { backgroundColor: getAccountColor(fromAccount.type) }]}>
-                  <MaterialIcons name={getAccountIcon(fromAccount.type) as any} size={20} color="#fff" />
-                </View>
-                <View style={styles.accountInfo}>
-                  <Text style={styles.accountName}>{fromAccount.name}</Text>
-                  <Text style={styles.accountBalance}>
-                    {formatCurrency(fromAccount.balance, fromAccount.currency)}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <Text style={styles.placeholderText}>Select account</Text>
-            )}
-            <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
-          </TouchableOpacity>
-        </View>
-
-        {/* To Account/Contact */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {transferType === 'internal' ? 'To Account' : 'Send To'}
-          </Text>
-          <TouchableOpacity
-            style={styles.accountSelector}
-            onPress={() => setShowContactPicker(true)}
-          >
-            {toAccount ? (
-              <View style={styles.selectedAccount}>
-                <View style={[styles.accountIcon, { backgroundColor: getAccountColor(toAccount.type) }]}>
-                  <MaterialIcons name={getAccountIcon(toAccount.type) as any} size={20} color="#fff" />
-                </View>
-                <View style={styles.accountInfo}>
-                  <Text style={styles.accountName}>{toAccount.name}</Text>
-                  <Text style={styles.accountBalance}>
-                    {formatCurrency(toAccount.balance, toAccount.currency)}
-                  </Text>
-                </View>
-              </View>
-            ) : (
-              <Text style={styles.placeholderText}>
-                {transferType === 'internal' ? 'Select account' : 'Select contact'}
-              </Text>
-            )}
-            <MaterialIcons name="arrow-drop-down" size={24} color="#666" />
-          </TouchableOpacity>
-        </View>
 
         {/* Amount */}
         <View style={styles.section}>
@@ -337,45 +331,6 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
         </View>
       </ScrollView>
 
-      {/* Account Picker Modal */}
-      {showAccountPicker && (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Account</Text>
-              <TouchableOpacity onPress={() => setShowAccountPicker(false)}>
-                <MaterialIcons name="close" size={24} color="#666" />
-              </TouchableOpacity>
-            </View>
-            {loadingAccounts ? (
-              <View style={styles.loadingContainer}>
-                <Text style={styles.loadingText}>Loading accounts...</Text>
-              </View>
-            ) : (
-              accounts.map((account) => (
-                <TouchableOpacity
-                  key={account.id}
-                  style={styles.modalItem}
-                  onPress={() => {
-                    setFromAccount(account);
-                    setShowAccountPicker(false);
-                  }}
-                >
-                  <View style={[styles.accountIcon, { backgroundColor: getAccountColor(account.type) }]}>
-                    <MaterialIcons name={getAccountIcon(account.type) as any} size={20} color="#fff" />
-                  </View>
-                  <View style={styles.accountInfo}>
-                    <Text style={styles.accountName}>{account.name}</Text>
-                    <Text style={styles.accountBalance}>
-                      {formatCurrency(account.balance, account.currency)}
-                    </Text>
-                  </View>
-                </TouchableOpacity>
-              ))
-            )}
-          </View>
-        </View>
-      )}
 
       {/* Contact Picker Modal */}
       {showContactPicker && (
@@ -402,6 +357,7 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
                     currency: 'EGP',
                     createdAt: new Date().toISOString(),
                   });
+                  setPhoneNumber(formatPhoneNumber(contact.phone));
                   setShowContactPicker(false);
                 }}
               >
@@ -658,6 +614,30 @@ const styles = StyleSheet.create({
   loadingText: {
     fontSize: 16,
     color: '#666',
+  },
+  phoneInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 16,
+  },
+  phoneInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333',
+  },
+  contactButton: {
+    padding: 8,
+    marginLeft: 8,
+  },
+  contactName: {
+    fontSize: 12,
+    color: '#667eea',
+    marginBottom: 8,
+    fontWeight: '500',
   },
 });
 

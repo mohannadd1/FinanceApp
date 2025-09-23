@@ -9,14 +9,17 @@ import {
   RefreshControl,
   FlatList,
   Alert,
+  TextInput,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
+import apiService, { Account } from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
 interface BillsScreenProps {
   onBack: () => void;
+  onNavigateToBillHistory?: () => void;
 }
 
 interface Bill {
@@ -32,19 +35,31 @@ interface Bill {
   account: string;
 }
 
-const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
+const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHistory }) => {
   const [bills, setBills] = useState<Bill[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'pending' | 'paid' | 'overdue'>('all');
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [showAddBill, setShowAddBill] = useState(false);
+  const [newBill, setNewBill] = useState({
+    name: '',
+    amount: '',
+    company: '',
+    category: 'Utilities',
+  });
+  const [autoPayBills, setAutoPayBills] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     loadBills();
   }, []);
 
   const loadBills = async () => {
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      // Load accounts first
+      const accountsData = await apiService.getAccounts();
+      setAccounts(accountsData);
+      
+      // Mock bills data (in a real app, this would come from an API)
       setBills([
         {
           id: '1',
@@ -56,30 +71,6 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
           status: 'pending',
           isRecurring: true,
           company: 'Egyptian Electricity',
-          account: 'Current Account',
-        },
-        {
-          id: '2',
-          name: 'Internet Bill',
-          amount: 200.00,
-          currency: 'EGP',
-          dueDate: '2024-01-15T00:00:00Z',
-          category: 'Utilities',
-          status: 'paid',
-          isRecurring: true,
-          company: 'WE Internet',
-          account: 'Current Account',
-        },
-        {
-          id: '3',
-          name: 'Credit Card Payment',
-          amount: 1500.00,
-          currency: 'EGP',
-          dueDate: '2024-01-10T00:00:00Z',
-          category: 'Credit',
-          status: 'overdue',
-          isRecurring: true,
-          company: 'CIB Bank',
           account: 'Current Account',
         },
         {
@@ -107,20 +98,36 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
           account: 'Current Account',
         },
         {
-          id: '6',
-          name: 'Gym Membership',
-          amount: 300.00,
+          id: '7',
+          name: 'Water Bill',
+          amount: 120.00,
           currency: 'EGP',
-          dueDate: '2024-01-12T00:00:00Z',
-          category: 'Entertainment',
-          status: 'paid',
+          dueDate: '2024-02-05T00:00:00Z',
+          category: 'Utilities',
+          status: 'pending',
           isRecurring: true,
-          company: 'Gold\'s Gym',
+          company: 'Cairo Water',
+          account: 'Current Account',
+        },
+        {
+          id: '8',
+          name: 'Internet Bill',
+          amount: 250.00,
+          currency: 'EGP',
+          dueDate: '2024-02-10T00:00:00Z',
+          category: 'Utilities',
+          status: 'pending',
+          isRecurring: true,
+          company: 'WE Internet',
           account: 'Current Account',
         },
       ]);
+    } catch (error) {
+      console.error('Failed to load bills:', error);
+      Alert.alert('Error', 'Failed to load bills. Please try again.');
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   const onRefresh = async () => {
@@ -200,21 +207,126 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
     }
   };
 
-  const filteredBills = bills.filter(bill => {
-    if (selectedFilter === 'all') return true;
-    return bill.status === selectedFilter;
-  });
+  const totalPending = bills.reduce((sum, bill) => sum + bill.amount, 0);
 
-  const totalPending = bills
-    .filter(bill => bill.status === 'pending')
-    .reduce((sum, bill) => sum + bill.amount, 0);
+  const handleAddBill = () => {
+    if (!newBill.name || !newBill.amount || !newBill.company) {
+      Alert.alert('Error', 'Please fill in all required fields');
+      return;
+    }
 
-  const totalOverdue = bills
-    .filter(bill => bill.status === 'overdue')
-    .reduce((sum, bill) => sum + bill.amount, 0);
+    const amount = parseFloat(newBill.amount);
+    if (isNaN(amount) || amount <= 0) {
+      Alert.alert('Error', 'Please enter a valid amount');
+      return;
+    }
+
+    const bill: Bill = {
+      id: Date.now().toString(),
+      name: newBill.name,
+      amount: amount,
+      currency: 'EGP',
+      dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days from now
+      category: newBill.category,
+      status: 'pending',
+      isRecurring: true,
+      company: newBill.company,
+      account: 'Current Account',
+    };
+
+    setBills(prevBills => [bill, ...prevBills]);
+    setNewBill({ name: '', amount: '', company: '', category: 'Utilities' });
+    setShowAddBill(false);
+    Alert.alert('Success', 'Bill added successfully!');
+  };
+
+  const toggleAutoPay = (billId: string) => {
+    setAutoPayBills(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(billId)) {
+        newSet.delete(billId);
+      } else {
+        newSet.add(billId);
+      }
+      return newSet;
+    });
+  };
+
+  const handlePayAll = async () => {
+    if (bills.length === 0) {
+      Alert.alert('Info', 'No pending bills to pay');
+      return;
+    }
+
+    const debitAccount = accounts.find(acc => acc.type.toLowerCase() === 'checking');
+    if (!debitAccount) {
+      Alert.alert('Error', 'No checking account found for payment');
+      return;
+    }
+
+    const totalAmount = bills.reduce((sum, bill) => sum + bill.amount, 0);
+    if (totalAmount > debitAccount.balance) {
+      Alert.alert('Error', 'Insufficient funds to pay all bills');
+      return;
+    }
+
+    Alert.alert(
+      'Pay All Bills',
+      `Pay all ${bills.length} bills for a total of ${formatCurrency(totalAmount, 'EGP')}?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pay All',
+          onPress: async () => {
+            try {
+              let successCount = 0;
+              for (const bill of bills) {
+                try {
+                  const result = await apiService.payBill({
+                    billName: bill.name,
+                    company: bill.company,
+                    amount: bill.amount,
+                    category: bill.category,
+                    accountId: debitAccount.id,
+                  });
+
+                  if (result.success) {
+                    successCount++;
+                  }
+                } catch (error) {
+                  console.error(`Failed to pay bill ${bill.name}:`, error);
+                }
+              }
+
+              if (successCount > 0) {
+                // Remove paid bills from the list
+                setBills([]);
+                // Reload accounts to show updated balance
+                const updatedAccounts = await apiService.getAccounts();
+                setAccounts(updatedAccounts);
+                Alert.alert('Success', `Successfully paid ${successCount} out of ${bills.length} bills!`);
+              } else {
+                Alert.alert('Error', 'Failed to pay any bills. Please try again.');
+              }
+            } catch (error) {
+              console.error('Pay all failed:', error);
+              Alert.alert('Error', 'Failed to pay bills. Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handlePayBill = (bill: Bill) => {
-    // In a real app, this would initiate payment
+    // Find the checking account for payment
+    const debitAccount = accounts.find(acc => acc.type.toLowerCase() === 'checking');
+    
+    if (!debitAccount) {
+      Alert.alert('Error', 'No checking account found for payment');
+      return;
+    }
+
     Alert.alert(
       'Pay Bill',
       `Pay ${formatCurrency(bill.amount, bill.currency)} to ${bill.company}?`,
@@ -222,14 +334,34 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Pay Now',
-          onPress: () => {
-            // Update bill status
-            setBills(prevBills =>
-              prevBills.map(b =>
-                b.id === bill.id ? { ...b, status: 'paid' as const } : b
-              )
-            );
-            Alert.alert('Success', 'Bill paid successfully!');
+          onPress: async () => {
+            try {
+              const result = await apiService.payBill({
+                billName: bill.name,
+                company: bill.company,
+                amount: bill.amount,
+                category: bill.category,
+                accountId: debitAccount.id,
+              });
+
+              if (result.success) {
+                // Remove the paid bill from the list
+                setBills(prevBills =>
+                  prevBills.filter(b => b.id !== bill.id)
+                );
+                
+                // Reload accounts to show updated balance
+                const updatedAccounts = await apiService.getAccounts();
+                setAccounts(updatedAccounts);
+                
+                Alert.alert('Success', 'Bill paid successfully!');
+              } else {
+                Alert.alert('Error', result.message || 'Payment failed. Please try again.');
+              }
+            } catch (error) {
+              console.error('Bill payment failed:', error);
+              Alert.alert('Error', 'Payment failed. Please try again.');
+            }
           },
         },
       ]
@@ -245,33 +377,43 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
         <View style={styles.billInfo}>
           <Text style={styles.billName}>{item.name}</Text>
           <Text style={styles.billCompany}>{item.company}</Text>
-          <Text style={styles.billAccount}>{item.account}</Text>
         </View>
         <View style={styles.billAmount}>
           <Text style={styles.amountText}>
             {formatCurrency(item.amount, item.currency)}
           </Text>
-          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
-            <Text style={styles.statusText}>{item.status}</Text>
-          </View>
         </View>
       </View>
       <View style={styles.billFooter}>
         <Text style={styles.dueDate}>{formatDate(item.dueDate)}</Text>
-        {item.isRecurring && (
-          <View style={styles.recurringBadge}>
-            <MaterialIcons name="repeat" size={12} color="#667eea" />
-            <Text style={styles.recurringText}>Recurring</Text>
+        <View style={styles.statusRow}>
+          <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) }]}>
+            <Text style={styles.statusText}>{item.status}</Text>
           </View>
-        )}
-        {item.status === 'pending' && (
+          {item.isRecurring && (
+            <View style={styles.recurringBadge}>
+              <MaterialIcons name="repeat" size={12} color="#667eea" />
+              <Text style={styles.recurringText}>Recurring</Text>
+            </View>
+          )}
+        </View>
+      </View>
+      <View style={styles.billActions}>
+        <View style={styles.autoPaySection}>
+          <Text style={styles.autoPayLabel}>Auto Pay</Text>
           <TouchableOpacity
-            style={styles.payButton}
-            onPress={() => handlePayBill(item)}
+            style={[styles.switch, autoPayBills.has(item.id) && styles.switchActive]}
+            onPress={() => toggleAutoPay(item.id)}
           >
-            <Text style={styles.payButtonText}>Pay Now</Text>
+            <View style={[styles.switchThumb, autoPayBills.has(item.id) && styles.switchThumbActive]} />
           </TouchableOpacity>
-        )}
+        </View>
+        <TouchableOpacity
+          style={styles.payButton}
+          onPress={() => handlePayBill(item)}
+        >
+          <Text style={styles.payButtonText}>Pay Now</Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -302,71 +444,52 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
             <MaterialIcons name="arrow-back" size={24} color="#fff" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Pay Bills</Text>
-          <TouchableOpacity style={styles.addButton}>
-            <MaterialIcons name="add" size={24} color="#fff" />
+          <View style={styles.headerActions}>
+            <TouchableOpacity 
+              style={styles.headerButton} 
+              onPress={() => onNavigateToBillHistory && onNavigateToBillHistory()}
+            >
+              <MaterialIcons name="history" size={24} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={styles.headerButton} 
+              onPress={() => setShowAddBill(true)}
+            >
+              <MaterialIcons name="add" size={24} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Pay All Button */}
+        <View style={styles.payAllContainer}>
+          <TouchableOpacity style={styles.payAllButton} onPress={handlePayAll}>
+            <MaterialIcons name="payment" size={24} color="#fff" />
+            <Text style={styles.payAllText}>Pay All Bills</Text>
+            <Text style={styles.payAllAmount}>{formatCurrency(totalPending, 'EGP')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Summary Cards */}
         <View style={styles.summaryContainer}>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Pending Bills</Text>
+            <Text style={styles.summaryLabel}>Total Pending</Text>
             <Text style={[styles.summaryAmount, { color: '#FF9800' }]}>
-              {formatCurrency(totalPending, 'USD')}
+              {formatCurrency(totalPending, 'EGP')}
             </Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Overdue</Text>
-            <Text style={[styles.summaryAmount, { color: '#F44336' }]}>
-              {formatCurrency(totalOverdue, 'USD')}
+            <Text style={styles.summaryLabel}>Number of Bills</Text>
+            <Text style={[styles.summaryAmount, { color: '#1e40af' }]}>
+              {bills.length}
             </Text>
           </View>
-        </View>
-
-        {/* Filter Buttons */}
-        <View style={styles.filterContainer}>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'all' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('all')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'all' && styles.activeFilterText]}>
-              All
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'pending' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('pending')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'pending' && styles.activeFilterText]}>
-              Pending
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'paid' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('paid')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'paid' && styles.activeFilterText]}>
-              Paid
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterButton, selectedFilter === 'overdue' && styles.activeFilter]}
-            onPress={() => setSelectedFilter('overdue')}
-          >
-            <Text style={[styles.filterText, selectedFilter === 'overdue' && styles.activeFilterText]}>
-              Overdue
-            </Text>
-          </TouchableOpacity>
         </View>
 
         {/* Bills List */}
         <View style={styles.billsContainer}>
-          <Text style={styles.sectionTitle}>
-            {selectedFilter === 'all' ? 'All Bills' : 
-             selectedFilter.charAt(0).toUpperCase() + selectedFilter.slice(1) + ' Bills'}
-          </Text>
+          <Text style={styles.sectionTitle}>Pending Bills</Text>
           <FlatList
-            data={filteredBills}
+            data={bills}
             renderItem={renderBill}
             keyExtractor={(item) => item.id}
             showsVerticalScrollIndicator={false}
@@ -374,25 +497,95 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack }) => {
           />
         </View>
 
-        {/* Quick Actions */}
-        <View style={styles.quickActionsContainer}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionsRow}>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="add" size={24} color="#667eea" />
-              <Text style={styles.actionText}>Add Bill</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="schedule" size={24} color="#667eea" />
-              <Text style={styles.actionText}>Auto Pay</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="history" size={24} color="#667eea" />
-              <Text style={styles.actionText}>History</Text>
-            </TouchableOpacity>
+      </ScrollView>
+
+      {/* Add Bill Modal */}
+      {showAddBill && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Add New Bill</Text>
+              <TouchableOpacity onPress={() => setShowAddBill(false)}>
+                <MaterialIcons name="close" size={24} color="#666" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.modalBody}>
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Bill Name *</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newBill.name}
+                  onChangeText={(text) => setNewBill({...newBill, name: text})}
+                  placeholder="e.g., Electricity Bill"
+                  placeholderTextColor="#999"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Company *</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newBill.company}
+                  onChangeText={(text) => setNewBill({...newBill, company: text})}
+                  placeholder="e.g., Egyptian Electricity"
+                  placeholderTextColor="#999"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Amount (EGP) *</Text>
+                <TextInput
+                  style={styles.textInput}
+                  value={newBill.amount}
+                  onChangeText={(text) => setNewBill({...newBill, amount: text})}
+                  placeholder="0.00"
+                  placeholderTextColor="#999"
+                  keyboardType="numeric"
+                />
+              </View>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Category</Text>
+                <View style={styles.categorySelector}>
+                  {['Utilities', 'Insurance', 'Entertainment', 'Healthcare', 'Credit'].map((category) => (
+                    <TouchableOpacity
+                      key={category}
+                      style={[
+                        styles.categoryButton,
+                        newBill.category === category && styles.categoryButtonActive
+                      ]}
+                      onPress={() => setNewBill({...newBill, category})}
+                    >
+                      <Text style={[
+                        styles.categoryButtonText,
+                        newBill.category === category && styles.categoryButtonTextActive
+                      ]}>
+                        {category}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.modalFooter}>
+              <TouchableOpacity
+                style={styles.cancelButton}
+                onPress={() => setShowAddBill(false)}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.addButton}
+                onPress={handleAddBill}
+              >
+                <Text style={styles.addButtonText}>Add Bill</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-      </ScrollView>
+      )}
     </LinearGradient>
   );
 };
@@ -436,10 +629,65 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
   },
-  addButton: {
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerButton: {
     padding: 8,
+    marginLeft: 8,
     borderRadius: 20,
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  payAllContainer: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+  },
+  payAllButton: {
+    backgroundColor: '#4CAF50',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  payAllText: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+  payAllAmount: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
+  },
+  switch: {
+    width: 50,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  switchActive: {
+    backgroundColor: '#4CAF50',
+  },
+  switchThumb: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#fff',
+    alignSelf: 'flex-start',
+  },
+  switchThumbActive: {
+    alignSelf: 'flex-end',
   },
   summaryContainer: {
     flexDirection: 'row',
@@ -587,14 +835,32 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 4,
   },
+  billActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  autoPaySection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  autoPayLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginRight: 8,
+  },
   payButton: {
     backgroundColor: '#1e40af',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
   },
   payButtonText: {
-    fontSize: 12,
+    fontSize: 14,
     color: '#fff',
     fontWeight: '600',
   },
@@ -623,6 +889,122 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 8,
     textAlign: 'center',
+  },
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    margin: 20,
+    maxHeight: '80%',
+    width: '90%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#333',
+  },
+  modalBody: {
+    padding: 20,
+  },
+  inputGroup: {
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 8,
+  },
+  textInput: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: '#333',
+  },
+  categorySelector: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  categoryButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#f0f0f0',
+    borderWidth: 1,
+    borderColor: '#ddd',
+  },
+  categoryButtonActive: {
+    backgroundColor: '#1e40af',
+    borderColor: '#1e40af',
+  },
+  categoryButtonText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '600',
+  },
+  categoryButtonTextActive: {
+    color: '#fff',
+  },
+  modalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    padding: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  cancelButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#ddd',
+    marginRight: 10,
+    alignItems: 'center',
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    color: '#666',
+    fontWeight: '600',
+  },
+  addButton: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 8,
+    backgroundColor: '#1e40af',
+    marginLeft: 10,
+    alignItems: 'center',
+  },
+  addButtonText: {
+    fontSize: 16,
+    color: '#fff',
+    fontWeight: '600',
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 });
 

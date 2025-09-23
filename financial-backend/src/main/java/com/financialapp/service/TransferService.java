@@ -3,13 +3,15 @@ package com.financialapp.service;
 import com.financialapp.dto.TransferRequest;
 import com.financialapp.model.Account;
 import com.financialapp.model.Transfer;
+import com.financialapp.model.Transaction;
+import com.financialapp.model.User;
 import com.financialapp.repository.AccountRepository;
 import com.financialapp.repository.TransferRepository;
+import com.financialapp.repository.TransactionRepository;
+import com.financialapp.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
 
 @Service
 public class TransferService {
@@ -19,6 +21,12 @@ public class TransferService {
     
     @Autowired
     private TransferRepository transferRepository;
+    
+    @Autowired
+    private TransactionRepository transactionRepository;
+    
+    @Autowired
+    private UserRepository userRepository;
 
     @Transactional
     public Transfer processTransfer(Long userId, TransferRequest transferRequest) {
@@ -61,6 +69,36 @@ public class TransferService {
             transferRequest.getDescription()
         );
 
-        return transferRepository.save(transfer);
+        transfer = transferRepository.save(transfer);
+
+        // Get sender and receiver names
+        User sender = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("Sender not found"));
+        User receiver = userRepository.findById(toAccount.getUserId()).orElseThrow(() -> new RuntimeException("Receiver not found"));
+        
+        // Create transaction records for both sender and receiver
+        
+        // DEBIT transaction for sender (money going out)
+        Transaction debitTransaction = new Transaction(
+            userId, // sender's user ID
+            fromAccount.getId(),
+            "DEBIT",
+            "Transfer",
+            transferRequest.getAmount(),
+            "Transfer to " + receiver.getUsernameField()
+        );
+        transactionRepository.save(debitTransaction);
+        
+        // CREDIT transaction for receiver (money coming in)
+        Transaction creditTransaction = new Transaction(
+            toAccount.getUserId(), // receiver's user ID
+            toAccount.getId(),
+            "CREDIT",
+            "Transfer",
+            transferRequest.getAmount(),
+            "Transfer from " + sender.getUsernameField()
+        );
+        transactionRepository.save(creditTransaction);
+
+        return transfer;
     }
 }

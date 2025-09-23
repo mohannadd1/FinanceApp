@@ -1,28 +1,25 @@
-import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 function resolveApiBaseUrl(): string {
-  // Default for simulators and web
-  let host = 'localhost';
-
-  // In Expo Go on device, derive LAN IP from hostUri / debuggerHost
-  const manifest: any = (Constants as any);
-  const hostUri: string | undefined = manifest?.expoConfig?.hostUri || manifest?.manifest?.hostUri;
-  const debuggerHost: string | undefined = manifest?.manifest?.debuggerHost;
-  const candidate = hostUri || debuggerHost;
-  if (candidate) {
-    host = candidate.split(':')[0];
+  // Use actual IP address for mobile development
+  // Replace with your machine's IP address
+  const DEV_IP = '172.20.10.8'; // Your machine's IP address
+  const DEV_PORT = '8080';
+  
+  if (__DEV__) {
+    // Development mode - use IP address for mobile access
+    return `http://${DEV_IP}:${DEV_PORT}/api`;
+  } else {
+    // Production mode - use your production API URL
+    return 'https://your-production-api.com/api';
   }
-
-  // If running on a real device and we couldn't resolve, suggest common LAN
-  if (!candidate && Platform.OS !== 'web' && Platform.OS !== 'ios') {
-    host = '10.0.2.2'; // Android emulator fallback to host loopback
-  }
-
-  return `http://${host}:8080/api`;
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
+
+// Debug: Log the API URL being used
+console.log('🚀 API Base URL:', API_BASE_URL);
+console.log('📱 Platform:', Platform.OS);
 
 export interface LoginRequest {
   email: string;
@@ -85,64 +82,6 @@ class ApiService {
     this.baseURL = baseURL;
   }
 
-  // Demo data
-  private getDemoAccounts(): Account[] {
-    return [
-      {
-        id: 1,
-        userId: 1,
-        name: 'Checking',
-        type: 'CHECKING',
-        currency: 'EGP',
-        balance: 74747.88,
-        createdAt: '2024-01-01T00:00:00Z'
-      },
-      {
-        id: 2,
-        userId: 1,
-        name: 'Savings',
-        type: 'SAVINGS',
-        currency: 'EGP',
-        balance: 312625.00,
-        createdAt: '2024-01-01T00:00:00Z'
-      }
-    ];
-  }
-
-  private getDemoTransactions(): Transaction[] {
-    return [
-      {
-        id: 1,
-        userId: 1,
-        accountId: 1,
-        txnType: 'DEBIT',
-        category: 'Groceries',
-        amount: 2604.70,
-        description: 'Whole Foods',
-        occurredAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
-        id: 2,
-        userId: 1,
-        accountId: 1,
-        txnType: 'DEBIT',
-        category: 'Transport',
-        amount: 556.63,
-        description: 'Uber ride',
-        occurredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
-        id: 3,
-        userId: 1,
-        accountId: 1,
-        txnType: 'CREDIT',
-        category: 'Income',
-        amount: 91500.00,
-        description: 'Monthly salary',
-        occurredAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString()
-      }
-    ];
-  }
 
   private async makeRequest<T>(
     endpoint: string,
@@ -217,6 +156,26 @@ class ApiService {
     }
   }
 
+  async storeUserInfo(userInfo: { email: string; username: string; phoneNumber: string }): Promise<void> {
+    try {
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      await AsyncStorage.setItem('user_info', JSON.stringify(userInfo));
+    } catch (error) {
+      console.error('Failed to store user info:', error);
+    }
+  }
+
+  async getStoredUserInfo(): Promise<{ email: string; username: string; phoneNumber: string } | null> {
+    try {
+      const AsyncStorage = require('@react-native-async-storage/async-storage').default;
+      const userInfo = await AsyncStorage.getItem('user_info');
+      return userInfo ? JSON.parse(userInfo) : null;
+    } catch (error) {
+      console.error('Failed to get stored user info:', error);
+      return null;
+    }
+  }
+
   async getStoredToken(): Promise<string | null> {
     try {
       const AsyncStorage = require('@react-native-async-storage/async-storage').default;
@@ -261,6 +220,34 @@ class ApiService {
   async getTransactions(): Promise<Transaction[]> {
     return this.makeRequest<Transaction[]>('/transactions', {
       method: 'GET',
+    });
+  }
+
+  // Bill payment methods
+  async payBill(billData: {
+    billName: string;
+    company: string;
+    amount: number;
+    category: string;
+    accountId: number;
+  }): Promise<{ success: boolean; message: string }> {
+    return this.makeRequest<{ success: boolean; message: string }>('/bills/pay', {
+      method: 'POST',
+      body: JSON.stringify(billData),
+    });
+  }
+
+  async getBillPaymentHistory(): Promise<Transaction[]> {
+    return this.makeRequest<Transaction[]>('/bills/history', {
+      method: 'GET',
+    });
+  }
+
+  // User validation methods
+  async validatePhoneNumber(phoneNumber: string): Promise<{ exists: boolean; user?: { id: number; name: string; email: string } }> {
+    return this.makeRequest<{ exists: boolean; user?: { id: number; name: string; email: string } }>('/users/validate-phone', {
+      method: 'POST',
+      body: JSON.stringify({ phoneNumber }),
     });
   }
 }

@@ -1,9 +1,12 @@
+com\financialapp\config\DataInitializer.class
 com\financialapp\security\CustomUserDetailsService.class
 com\financialapp\controller\AuthController.class
 com\financialapp\repository\TransferRepository.class
 com\financialapp\security\JwtUtil.class
 com\financialapp\service\UserService.class
+com\financialapp\controller\UserController.class
 com\financialapp\dto\AuthResponse.class
+com\financialapp\service\BillService.class
 com\financialapp\controller\TransactionController.class
 com\financialapp\repository\AccountRepository.class
 com\financialapp\repository\TransactionRepository.class
@@ -12,6 +15,7 @@ com\financialapp\model\Transaction.class
 com\financialapp\dto\SignUpRequest.class
 com\financialapp\service\TransactionService.class
 com\financialapp\dto\TransferRequest.class
+com\financialapp\controller\BillController.class
 com\financialapp\service\TransferService.class
 com\financialapp\model\User.class
 com\financialapp\controller\TransferController.class

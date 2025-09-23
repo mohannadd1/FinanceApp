@@ -21,8 +21,8 @@ public class TransactionController {
     public ResponseEntity<List<Transaction>> getTransactions(Authentication authentication) {
         try {
             // Get userId from the authenticated user
-            // For now, we'll use user ID 1 (test@example.com)
-            Long userId = 1L;
+            String userEmail = authentication.getName();
+            Long userId = transactionService.getUserIdByEmail(userEmail);
             List<Transaction> transactions = transactionService.getTransactionsByUserId(userId);
             return ResponseEntity.ok(transactions);
         } catch (Exception e) {

@@ -3,6 +3,7 @@ package com.financialapp.controller;
 import com.financialapp.dto.TransferRequest;
 import com.financialapp.model.Transfer;
 import com.financialapp.service.TransferService;
+import com.financialapp.service.TransactionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,6 +19,9 @@ public class TransferController {
     
     @Autowired
     private TransferService transferService;
+    
+    @Autowired
+    private TransactionService transactionService;
 
     @PostMapping
     public ResponseEntity<Map<String, Object>> transferMoney(
@@ -25,8 +29,8 @@ public class TransferController {
             Authentication authentication) {
         try {
             // Get userId from the authenticated user
-            // For now, we'll use user ID 1 (test@example.com)
-            Long userId = 1L;
+            String userEmail = authentication.getName();
+            Long userId = transactionService.getUserIdByEmail(userEmail);
             
             Transfer transfer = transferService.processTransfer(userId, transferRequest);
             

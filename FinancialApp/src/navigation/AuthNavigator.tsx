@@ -8,7 +8,7 @@ import BalanceScreen from '../screens/BalanceScreen';
 import TransactionsScreen from '../screens/TransactionsScreen';
 import TransferScreen from '../screens/TransferScreen';
 import BillsScreen from '../screens/BillsScreen';
-import AccountManagementScreen from '../screens/AccountManagementScreen';
+import BillPaymentHistoryScreen from '../screens/BillPaymentHistoryScreen';
 import BudgetTrackerScreen from '../screens/BudgetTrackerScreen';
 import SavingsGoalsScreen from '../screens/SavingsGoalsScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
@@ -16,7 +16,7 @@ import SettingsScreen from '../screens/SettingsScreen';
 import apiService from '../services/api';
 
 const AuthNavigator: React.FC = () => {
-  const [currentScreen, setCurrentScreen] = useState<'login' | 'signup' | 'landing' | 'balance' | 'transactions' | 'transfer' | 'bills' | 'account-management' | 'budget-tracker' | 'savings-goals' | 'notifications' | 'settings'>('login');
+  const [currentScreen, setCurrentScreen] = useState<'login' | 'signup' | 'landing' | 'balance' | 'transactions' | 'transfer' | 'bills' | 'bill-history' | 'budget-tracker' | 'savings-goals' | 'notifications' | 'settings'>('login');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -68,9 +68,10 @@ const AuthNavigator: React.FC = () => {
     setCurrentScreen('bills');
   };
 
-  const navigateToAccountManagement = () => {
-    setCurrentScreen('account-management');
+  const navigateToBillHistory = () => {
+    setCurrentScreen('bill-history');
   };
+
 
   const navigateToBudgetTracker = () => {
     setCurrentScreen('budget-tracker');
@@ -105,7 +106,6 @@ const AuthNavigator: React.FC = () => {
           onNavigateToTransactions={navigateToTransactions}
           onNavigateToTransfer={navigateToTransfer}
           onNavigateToBills={navigateToBills}
-          onNavigateToAccountManagement={navigateToAccountManagement}
           onNavigateToBudgetTracker={navigateToBudgetTracker}
           onNavigateToSavingsGoals={navigateToSavingsGoals}
           onNavigateToNotifications={navigateToNotifications}
@@ -142,18 +142,19 @@ const AuthNavigator: React.FC = () => {
   if (currentScreen === 'bills') {
     return (
       <View style={styles.container}>
-        <BillsScreen onBack={navigateBack} />
+        <BillsScreen onBack={navigateBack} onNavigateToBillHistory={navigateToBillHistory} />
       </View>
     );
   }
 
-  if (currentScreen === 'account-management') {
+  if (currentScreen === 'bill-history') {
     return (
       <View style={styles.container}>
-        <AccountManagementScreen onBack={navigateBack} />
+        <BillPaymentHistoryScreen onBack={navigateBack} />
       </View>
     );
   }
+
 
   if (currentScreen === 'budget-tracker') {
     return (

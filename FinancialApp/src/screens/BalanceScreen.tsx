@@ -47,29 +47,13 @@ const BalanceScreen: React.FC<BalanceScreenProps> = ({ onBack }) => {
   };
 
   const getAccountIcon = (type: string) => {
-    switch (type.toLowerCase()) {
-      case 'checking':
-        return 'account-balance';
-      case 'savings':
-        return 'savings';
-      case 'credit':
-        return 'credit-card';
-      default:
-        return 'account-balance-wallet';
-    }
+    // All accounts are now debit accounts
+    return 'account-balance';
   };
 
   const getAccountColor = (type: string) => {
-    switch (type.toLowerCase()) {
-      case 'checking':
-        return '#2196F3';
-      case 'savings':
-        return '#4CAF50';
-      case 'credit':
-        return '#FF9800';
-      default:
-        return '#9E9E9E';
-    }
+    // All accounts use the same color
+    return '#2196F3';
   };
 
   const formatCurrency = (amount: number, currency: string) => {
@@ -142,7 +126,7 @@ const BalanceScreen: React.FC<BalanceScreenProps> = ({ onBack }) => {
                 <View style={styles.accountInfo}>
                   <Text style={styles.accountName}>{account.name}</Text>
                   <Text style={styles.accountType}>
-                    {account.type.charAt(0).toUpperCase() + account.type.slice(1)} Account
+                    Debit Account
                   </Text>
                 </View>
                 <View style={styles.accountBalance}>
@@ -158,58 +142,6 @@ const BalanceScreen: React.FC<BalanceScreenProps> = ({ onBack }) => {
           ))}
         </View>
 
-        {/* Quick Actions */}
-        <View style={styles.quickActionsContainer}>
-          <Text style={styles.sectionTitle}>Quick Actions</Text>
-          <View style={styles.actionsRow}>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="add" size={24} color="#667eea" />
-              <Text style={styles.actionText}>Add Account</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="history" size={24} color="#667eea" />
-              <Text style={styles.actionText}>View History</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.actionButton}>
-              <MaterialIcons name="download" size={24} color="#667eea" />
-              <Text style={styles.actionText}>Export</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Account Summary */}
-        <View style={styles.summaryContainer}>
-          <Text style={styles.sectionTitle}>Account Summary</Text>
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Checking Accounts</Text>
-              <Text style={styles.summaryValue}>
-                {formatCurrency(
-                  accounts.filter(a => a.type.toLowerCase() === 'checking').reduce((sum, a) => sum + a.balance, 0),
-                  'EGP'
-                )}
-              </Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Savings Accounts</Text>
-              <Text style={styles.summaryValue}>
-                {formatCurrency(
-                  accounts.filter(a => a.type.toLowerCase() === 'savings').reduce((sum, a) => sum + a.balance, 0),
-                  'EGP'
-                )}
-              </Text>
-            </View>
-            <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Credit Cards</Text>
-              <Text style={styles.summaryValue}>
-                {formatCurrency(
-                  accounts.filter(a => a.type.toLowerCase() === 'credit').reduce((sum, a) => sum + a.balance, 0),
-                  'EGP'
-                )}
-              </Text>
-            </View>
-          </View>
-        </View>
       </ScrollView>
     </LinearGradient>
   );
@@ -337,58 +269,6 @@ const styles = StyleSheet.create({
   balanceAmount: {
     fontSize: 16,
     fontWeight: 'bold',
-  },
-  quickActionsContainer: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  actionButton: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 12,
-    alignItems: 'center',
-    minWidth: 70,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  actionText: {
-    fontSize: 11,
-    color: '#1e40af',
-    fontWeight: '600',
-    marginTop: 6,
-    textAlign: 'center',
-  },
-  summaryContainer: {
-    marginHorizontal: 16,
-  },
-  summaryCard: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  summaryLabel: {
-    fontSize: 14,
-    color: '#666',
-  },
-  summaryValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
   },
 });
 

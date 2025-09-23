@@ -21,8 +21,8 @@ public class AccountController {
     public ResponseEntity<List<Account>> getAccounts(Authentication authentication) {
         try {
             // Get userId from the authenticated user
-            // For now, we'll use user ID 1 (test@example.com)
-            Long userId = 1L;
+            String userEmail = authentication.getName();
+            Long userId = accountService.getUserIdByEmail(userEmail);
             List<Account> accounts = accountService.getAccountsByUserId(userId);
             return ResponseEntity.ok(accounts);
         } catch (Exception e) {
