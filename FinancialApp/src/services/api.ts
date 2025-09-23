@@ -79,9 +79,69 @@ export interface Transaction {
 
 class ApiService {
   private baseURL: string;
+  private isDemoMode: boolean = false;
 
   constructor(baseURL: string = API_BASE_URL) {
     this.baseURL = baseURL;
+  }
+
+  // Demo data
+  private getDemoAccounts(): Account[] {
+    return [
+      {
+        id: 1,
+        userId: 1,
+        name: 'Checking',
+        type: 'CHECKING',
+        currency: 'EGP',
+        balance: 74747.88,
+        createdAt: '2024-01-01T00:00:00Z'
+      },
+      {
+        id: 2,
+        userId: 1,
+        name: 'Savings',
+        type: 'SAVINGS',
+        currency: 'EGP',
+        balance: 312625.00,
+        createdAt: '2024-01-01T00:00:00Z'
+      }
+    ];
+  }
+
+  private getDemoTransactions(): Transaction[] {
+    return [
+      {
+        id: 1,
+        userId: 1,
+        accountId: 1,
+        txnType: 'DEBIT',
+        category: 'Groceries',
+        amount: 2604.70,
+        description: 'Whole Foods',
+        occurredAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
+      },
+      {
+        id: 2,
+        userId: 1,
+        accountId: 1,
+        txnType: 'DEBIT',
+        category: 'Transport',
+        amount: 556.63,
+        description: 'Uber ride',
+        occurredAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+      },
+      {
+        id: 3,
+        userId: 1,
+        accountId: 1,
+        txnType: 'CREDIT',
+        category: 'Income',
+        amount: 91500.00,
+        description: 'Monthly salary',
+        occurredAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString()
+      }
+    ];
   }
 
   private async makeRequest<T>(

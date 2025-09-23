@@ -87,6 +87,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
     onNavigateToSignUp();
   };
 
+
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient

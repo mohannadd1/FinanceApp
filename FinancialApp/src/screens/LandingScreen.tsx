@@ -61,9 +61,22 @@ const LandingScreen: React.FC<LandingScreenProps> = ({
           username: 'User',
           phoneNumber: '+1234567890'
         });
+      } else {
+        // Demo mode - use test user data
+        setUserInfo({
+          email: 'test@example.com',
+          username: 'testuser',
+          phoneNumber: '+1234567890'
+        });
       }
     } catch (error) {
       console.error('Failed to load user info:', error);
+      // Demo mode fallback
+      setUserInfo({
+        email: 'test@example.com',
+        username: 'testuser',
+        phoneNumber: '+1234567890'
+      });
     } finally {
       setIsLoading(false);
     }

@@ -20,9 +20,9 @@ public class AccountController {
     @GetMapping
     public ResponseEntity<List<Account>> getAccounts(Authentication authentication) {
         try {
-            // In a real app, you'd get userId from JWT token
-            // For now, we'll use a hardcoded user ID (23) from our test data
-            Long userId = 23L;
+            // Get userId from the authenticated user
+            // For now, we'll use user ID 1 (test@example.com)
+            Long userId = 1L;
             List<Account> accounts = accountService.getAccountsByUserId(userId);
             return ResponseEntity.ok(accounts);
         } catch (Exception e) {

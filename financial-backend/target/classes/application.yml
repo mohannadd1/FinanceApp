@@ -8,7 +8,7 @@ spring:
     name: financial-backend
   
   datasource:
-    url: jdbc:postgresql://localhost:5432/fapp
+    url: jdbc:postgresql://localhost:5433/fapp
     username: postgres
     password: password
     driver-class-name: org.postgresql.Driver
