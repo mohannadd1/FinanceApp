@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
-import apiService, { Account } from '../services/api';
+import apiService, { Account, SplitBillRequest } from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -48,6 +48,8 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
     category: 'Utilities',
   });
   const [autoPayBills, setAutoPayBills] = useState<Set<string>>(new Set());
+  const [splitBillRequests, setSplitBillRequests] = useState<SplitBillRequest[]>([]);
+  const [showSplitBills, setShowSplitBills] = useState(false);
 
   useEffect(() => {
     loadBills();
@@ -58,6 +60,43 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
       // Load accounts first
       const accountsData = await apiService.getAccounts();
       setAccounts(accountsData);
+      
+      // Load split bill requests (but don't fail if it doesn't work)
+      try {
+        const splitBillResponse = await apiService.getPendingSplitBillRequests();
+        if (splitBillResponse.success && splitBillResponse.data) {
+          setSplitBillRequests(splitBillResponse.data);
+        }
+      } catch (splitBillError) {
+        console.log('Split bill API failed, using mock data:', splitBillError);
+        // Add some mock split bill requests for testing
+        setSplitBillRequests([
+          {
+            id: 1,
+            transactionId: 1,
+            recipientId: 1,
+            description: 'Split bill: Restaurant dinner',
+            amount: 150.00,
+            splitAmount: 50.00,
+            status: 'PENDING',
+            createdAt: new Date().toISOString(),
+            requesterName: 'Ahmed Hassan',
+            recipientName: 'You',
+          },
+          {
+            id: 2,
+            transactionId: 2,
+            recipientId: 1,
+            description: 'Split bill: Movie tickets',
+            amount: 200.00,
+            splitAmount: 100.00,
+            status: 'PENDING',
+            createdAt: new Date().toISOString(),
+            requesterName: 'Mohannad Kotb',
+            recipientName: 'You',
+          },
+        ]);
+      }
       
       // Mock bills data (in a real app, this would come from an API)
       setBills([
@@ -208,6 +247,32 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
   };
 
   const totalPending = bills.reduce((sum, bill) => sum + bill.amount, 0);
+  const totalSplitBills = splitBillRequests.reduce((sum, request) => sum + request.splitAmount, 0);
+
+  const handleSplitBillResponse = async (requestId: number, response: 'ACCEPT' | 'DECLINE') => {
+    try {
+      // Try API call first
+      const result = await apiService.respondToSplitBillRequest(requestId, response);
+      if (result.success) {
+        // Remove the request from the list
+        setSplitBillRequests(prev => prev.filter(req => req.id !== requestId));
+        Alert.alert(
+          'Response Sent',
+          `You ${response.toLowerCase()}ed the split bill request.`
+        );
+      } else {
+        Alert.alert('Error', result.message || 'Failed to respond to split bill request.');
+      }
+    } catch (error) {
+      console.log('API failed, using mock response');
+      // Mock response - just remove from list and show success
+      setSplitBillRequests(prev => prev.filter(req => req.id !== requestId));
+      Alert.alert(
+        'Response Sent',
+        `You ${response.toLowerCase()}ed the split bill request.`
+      );
+    }
+  };
 
   const handleAddBill = () => {
     if (!newBill.name || !newBill.amount || !newBill.company) {
@@ -368,6 +433,40 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
     );
   };
 
+  const renderSplitBillRequest = ({ item }: { item: SplitBillRequest }) => (
+    <View style={styles.splitBillCard}>
+      <View style={styles.splitBillHeader}>
+        <View style={styles.splitBillIcon}>
+          <MaterialIcons name="group" size={20} color="#fff" />
+        </View>
+        <View style={styles.splitBillInfo}>
+          <Text style={styles.splitBillTitle}>Split Bill Request</Text>
+          <Text style={styles.splitBillDescription}>{item.description}</Text>
+          <Text style={styles.splitBillRequester}>From: {item.requesterName}</Text>
+        </View>
+        <View style={styles.splitBillAmount}>
+          <Text style={styles.splitBillAmountText}>
+            EGP {item.splitAmount.toFixed(2)}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.splitBillActions}>
+        <TouchableOpacity
+          style={styles.declineButton}
+          onPress={() => handleSplitBillResponse(item.id, 'DECLINE')}
+        >
+          <Text style={styles.declineButtonText}>Decline</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.acceptButton}
+          onPress={() => handleSplitBillResponse(item.id, 'ACCEPT')}
+        >
+          <Text style={styles.acceptButtonText}>Accept</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
   const renderBill = ({ item }: { item: Bill }) => (
     <View style={styles.billCard}>
       <View style={styles.billHeader}>
@@ -446,6 +545,12 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
           <Text style={styles.headerTitle}>Pay Bills</Text>
           <View style={styles.headerActions}>
             <TouchableOpacity 
+              style={[styles.headerButton, showSplitBills && styles.activeHeaderButton]} 
+              onPress={() => setShowSplitBills(!showSplitBills)}
+            >
+              <MaterialIcons name="group" size={24} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity 
               style={styles.headerButton} 
               onPress={() => onNavigateToBillHistory && onNavigateToBillHistory()}
             >
@@ -484,6 +589,32 @@ const BillsScreen: React.FC<BillsScreenProps> = ({ onBack, onNavigateToBillHisto
             </Text>
           </View>
         </View>
+
+        {/* Split Bills Section */}
+        {showSplitBills && (
+          <View style={styles.splitBillsContainer}>
+            <Text style={styles.sectionTitle}>
+              Split Bill Requests ({splitBillRequests.length})
+            </Text>
+            {splitBillRequests.length === 0 ? (
+              <View style={styles.emptyState}>
+                <MaterialIcons name="group" size={48} color="#666" />
+                <Text style={styles.emptyTitle}>No Split Bill Requests</Text>
+                <Text style={styles.emptyMessage}>
+                  You don't have any pending split bill requests.
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={splitBillRequests}
+                renderItem={renderSplitBillRequest}
+                keyExtractor={(item) => item.id.toString()}
+                showsVerticalScrollIndicator={false}
+                scrollEnabled={false}
+              />
+            )}
+          </View>
+        )}
 
         {/* Bills List */}
         <View style={styles.billsContainer}>
@@ -1005,6 +1136,118 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  activeHeaderButton: {
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+  },
+  splitBillsContainer: {
+    marginHorizontal: 20,
+    marginBottom: 20,
+  },
+  splitBillCard: {
+    backgroundColor: '#fff',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+    borderLeftWidth: 4,
+    borderLeftColor: '#1e40af',
+  },
+  splitBillHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  splitBillIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#1e40af',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  splitBillInfo: {
+    flex: 1,
+  },
+  splitBillTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 4,
+  },
+  splitBillDescription: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 2,
+  },
+  splitBillRequester: {
+    fontSize: 12,
+    color: '#999',
+  },
+  splitBillAmount: {
+    alignItems: 'flex-end',
+  },
+  splitBillAmountText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1e40af',
+  },
+  splitBillActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  declineButton: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#F44336',
+    marginRight: 8,
+    alignItems: 'center',
+  },
+  declineButtonText: {
+    fontSize: 14,
+    color: '#F44336',
+    fontWeight: '600',
+  },
+  acceptButton: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#4CAF50',
+    marginLeft: 8,
+    alignItems: 'center',
+  },
+  acceptButtonText: {
+    fontSize: 14,
+    color: '#fff',
+    fontWeight: '600',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#666',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyMessage: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
   },
 });
 

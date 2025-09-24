@@ -74,6 +74,40 @@ export interface Transaction {
   occurredAt: string;
 }
 
+export interface Contact {
+  id: number;
+  username: string;
+  email: string;
+  phoneNumber: string;
+  isRegistered: boolean;
+}
+
+export interface SplitBillRequest {
+  id: number;
+  transactionId: number;
+  recipientId: number;
+  description: string;
+  amount: number;
+  splitAmount: number;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED';
+  createdAt: string;
+  requesterName: string;
+  recipientName: string;
+}
+
+export interface Notification {
+  id: number;
+  title: string;
+  message: string;
+  type: string;
+  priority: string;
+  isRead: boolean;
+  createdAt: string;
+  readAt?: string;
+  actionUrl?: string;
+  relatedId?: number;
+}
+
 class ApiService {
   private baseURL: string;
   private isDemoMode: boolean = false;
@@ -118,6 +152,11 @@ class ApiService {
       const data = await response.json();
       return data;
     } catch (error) {
+      // Silently handle 403 errors for split bill features
+      if (url.includes('/split-bills/')) {
+        console.log('Split bill API not available, using mock data');
+        throw error;
+      }
       console.error('API request failed:', error);
       throw error;
     }
@@ -248,6 +287,75 @@ class ApiService {
     return this.makeRequest<{ exists: boolean; user?: { id: number; name: string; email: string } }>('/users/validate-phone', {
       method: 'POST',
       body: JSON.stringify({ phoneNumber }),
+    });
+  }
+
+  // Split bill methods
+  async createSplitBillRequest(transactionId: number, recipientIds: number[], totalAmount: number): Promise<{ success: boolean; message: string; data?: SplitBillRequest }> {
+    return this.makeRequest<{ success: boolean; message: string; data?: SplitBillRequest }>('/split-bills/create', {
+      method: 'POST',
+      body: JSON.stringify({ transactionId, recipientIds, totalAmount }),
+    });
+  }
+
+  async getPendingSplitBillRequests(): Promise<{ success: boolean; data?: SplitBillRequest[] }> {
+    return this.makeRequest<{ success: boolean; data?: SplitBillRequest[] }>('/split-bills/pending', {
+      method: 'GET',
+    });
+  }
+
+  async getAllSplitBillRequests(): Promise<{ success: boolean; data?: SplitBillRequest[] }> {
+    return this.makeRequest<{ success: boolean; data?: SplitBillRequest[] }>('/split-bills/all', {
+      method: 'GET',
+    });
+  }
+
+  async respondToSplitBillRequest(requestId: number, response: 'ACCEPT' | 'DECLINE'): Promise<{ success: boolean; message: string; data?: SplitBillRequest }> {
+    return this.makeRequest<{ success: boolean; message: string; data?: SplitBillRequest }>(`/split-bills/respond/${requestId}`, {
+      method: 'POST',
+      body: JSON.stringify({ response }),
+    });
+  }
+
+  async getContacts(): Promise<{ success: boolean; data?: Contact[] }> {
+    try {
+      return await this.makeRequest<{ success: boolean; data?: Contact[] }>('/split-bills/contacts', {
+        method: 'GET',
+      });
+    } catch (error) {
+      console.log('Contacts API failed, returning mock data');
+      // Return mock data if API fails
+      return {
+        success: true,
+        data: [
+          {
+            id: 1,
+            username: 'Ahmed Hassan',
+            email: 'ahmed@example.com',
+            phoneNumber: '+20 10 1234 5678',
+            isRegistered: true,
+          },
+          {
+            id: 2,
+            username: 'Mohannad Kotb',
+            email: 'mohannd@gmail.com',
+            phoneNumber: '+20 10 1234 1234',
+            isRegistered: true,
+          },
+        ]
+      };
+    }
+  }
+
+  async getNotifications(): Promise<{ success: boolean; data?: Notification[] }> {
+    return this.makeRequest<{ success: boolean; data?: Notification[] }>('/split-bills/notifications', {
+      method: 'GET',
+    });
+  }
+
+  async markNotificationAsRead(notificationId: number): Promise<{ success: boolean; message: string }> {
+    return this.makeRequest<{ success: boolean; message: string }>(`/split-bills/notifications/${notificationId}/read`, {
+      method: 'POST',
     });
   }
 }

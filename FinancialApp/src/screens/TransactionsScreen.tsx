@@ -8,10 +8,12 @@ import {
   Dimensions,
   RefreshControl,
   FlatList,
+  Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
-import apiService, { Transaction } from '../services/api';
+import apiService, { Transaction, Contact } from '../services/api';
+import ContactSelectionModal from '../components/ContactSelectionModal';
 
 const { width, height } = Dimensions.get('window');
 
@@ -25,6 +27,8 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showSplitModal, setShowSplitModal] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
 
   useEffect(() => {
     loadTransactions();
@@ -45,6 +49,48 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
     setRefreshing(true);
     await loadTransactions();
     setRefreshing(false);
+  };
+
+  const handleSplitBill = (transaction: Transaction) => {
+    console.log('Split bill button pressed for transaction:', transaction);
+    // Only allow splitting for debit transactions (expenses)
+    if (transaction.txnType.toLowerCase() !== 'debit') {
+      Alert.alert('Cannot Split', 'You can only split expense transactions.');
+      return;
+    }
+    
+    console.log('Setting selected transaction and showing modal');
+    setSelectedTransaction(transaction);
+    setShowSplitModal(true);
+  };
+
+  const handleSplitConfirm = async (selectedContacts: Contact[], splitAmount: number) => {
+    if (!selectedTransaction) return;
+
+    try {
+      const recipientIds = selectedContacts.map(contact => contact.id);
+      const response = await apiService.createSplitBillRequest(
+        selectedTransaction.id,
+        recipientIds,
+        Math.abs(selectedTransaction.amount) // Use absolute value for amount
+      );
+
+      if (response.success) {
+        Alert.alert(
+          'Success',
+          `Split bill requests sent to ${selectedContacts.length} people. Each person will pay EGP ${splitAmount.toFixed(2)}.`
+        );
+      } else {
+        Alert.alert('Error', response.message || 'Failed to create split bill requests.');
+      }
+    } catch (error) {
+      console.log('API failed, using mock success');
+      // Mock success response
+      Alert.alert(
+        'Success',
+        `Split bill requests sent to ${selectedContacts.length} people. Each person will pay EGP ${splitAmount.toFixed(2)}.`
+      );
+    }
   };
 
   const getTransactionIcon = (category: string) => {
@@ -138,7 +184,9 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
     .filter(t => t.txnType.toLowerCase() === 'debit')
     .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-  const renderTransaction = ({ item }: { item: Transaction }) => (
+  const renderTransaction = ({ item }: { item: Transaction }) => {
+    console.log('Rendering transaction:', item, 'showSplitModal:', showSplitModal, 'selectedTransaction:', selectedTransaction);
+    return (
     <View style={styles.transactionCard}>
       <View style={styles.transactionHeader}>
         <View style={[styles.transactionIcon, { backgroundColor: getTransactionColor(item.txnType) }]}>
@@ -160,9 +208,24 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
           </View>
         </View>
       </View>
-      <Text style={styles.transactionDate}>{formatDate(item.occurredAt)}</Text>
+      <View style={styles.transactionFooter}>
+        <Text style={styles.transactionDate}>{formatDate(item.occurredAt)}</Text>
+        {item.txnType.toLowerCase() === 'debit' && (
+          <TouchableOpacity
+            style={styles.splitButton}
+            onPress={() => {
+              console.log('Split button pressed for transaction:', item);
+              handleSplitBill(item);
+            }}
+          >
+            <MaterialIcons name="group" size={16} color="#1e40af" />
+            <Text style={styles.splitButtonText}>Split Bill</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
-  );
+    );
+  };
 
   if (isLoading) {
     return (
@@ -218,6 +281,21 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
           />
         </View>
       </ScrollView>
+
+      {/* Split Bill Modal */}
+      {selectedTransaction && (
+        <ContactSelectionModal
+          visible={showSplitModal}
+          onClose={() => {
+            console.log('Closing split bill modal');
+            setShowSplitModal(false);
+            setSelectedTransaction(null);
+          }}
+          onConfirm={handleSplitConfirm}
+          transactionAmount={Math.abs(selectedTransaction.amount)}
+          transactionDescription={selectedTransaction.description}
+        />
+      )}
     </LinearGradient>
   );
 };
@@ -360,6 +438,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#999',
     marginLeft: 46,
+  },
+  transactionFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  splitButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f0f9ff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#1e40af',
+  },
+  splitButtonText: {
+    fontSize: 12,
+    color: '#1e40af',
+    fontWeight: '600',
+    marginLeft: 4,
   },
 });
 

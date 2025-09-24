@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import apiService, { Notification as ApiNotification } from '../services/api';
 
 const { width } = Dimensions.get('window');
 
@@ -35,7 +36,8 @@ interface NotificationsScreenProps {
 const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [selectedFilter, setSelectedFilter] = useState<'all' | 'unread' | 'high' | 'transaction'>('all');
+  const [apiNotifications, setApiNotifications] = useState<ApiNotification[]>([]);
+  const [selectedFilter, setSelectedFilter] = useState<'all' | 'unread' | 'high' | 'transaction' | 'split_bill'>('all');
 
   useEffect(() => {
     loadNotifications();
@@ -43,8 +45,18 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
 
   const loadNotifications = async () => {
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
+    try {
+      // Load API notifications (but don't fail if it doesn't work)
+      try {
+        const apiResponse = await apiService.getNotifications();
+        if (apiResponse.success && apiResponse.data) {
+          setApiNotifications(apiResponse.data);
+        }
+      } catch (apiError) {
+        console.log('API notifications failed, using mock data:', apiError);
+      }
+      
+      // Load mock notifications (keeping existing ones for demo)
       setNotifications([
         {
           id: '1',
@@ -167,8 +179,11 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
           color: '#6b7280',
         },
       ]);
+    } catch (error) {
+      console.error('Failed to load notifications:', error);
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
 
   const getPriorityColor = (priority: string) => {
@@ -191,34 +206,91 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
     }
   };
 
-  const filteredNotifications = notifications.filter(notification => {
+  const allNotifications = [
+    ...notifications.map(n => ({ ...n, isApiNotification: false })),
+    ...apiNotifications.map(n => ({
+      id: n.id.toString(),
+      title: n.title,
+      message: n.message,
+      type: n.type,
+      priority: n.priority,
+      isRead: n.isRead,
+      timestamp: new Date(n.createdAt).toLocaleString(),
+      action: n.type === 'SPLIT_BILL_REQUEST' ? 'Respond' : undefined,
+      icon: n.type === 'SPLIT_BILL_REQUEST' ? 'group' : 'notifications',
+      color: n.type === 'SPLIT_BILL_REQUEST' ? '#1e40af' : '#6b7280',
+      isApiNotification: true,
+      apiNotification: n,
+    }))
+  ];
+
+  const filteredNotifications = allNotifications.filter(notification => {
     if (selectedFilter === 'all') return true;
     if (selectedFilter === 'unread') return !notification.isRead;
     if (selectedFilter === 'high') return notification.priority === 'high';
     if (selectedFilter === 'transaction') return notification.type === 'transaction';
+    if (selectedFilter === 'split_bill') return notification.type === 'SPLIT_BILL_REQUEST';
     return true;
   });
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
+  const unreadCount = allNotifications.filter(n => !n.isRead).length;
 
-  const handleNotificationPress = (notification: Notification) => {
+  const handleNotificationPress = async (notification: any) => {
     if (!notification.isRead) {
       // Mark as read
-      setNotifications(prev => 
-        prev.map(n => 
-          n.id === notification.id ? { ...n, isRead: true } : n
-        )
-      );
+      if (notification.isApiNotification) {
+        try {
+          await apiService.markNotificationAsRead(parseInt(notification.id));
+          setApiNotifications(prev => 
+            prev.map(n => 
+              n.id.toString() === notification.id ? { ...n, isRead: true } : n
+            )
+          );
+        } catch (error) {
+          console.error('Failed to mark notification as read:', error);
+        }
+      } else {
+        setNotifications(prev => 
+          prev.map(n => 
+            n.id === notification.id ? { ...n, isRead: true } : n
+          )
+        );
+      }
     }
     
-    Alert.alert(
-      notification.title,
-      notification.message,
-      [
-        { text: 'OK' },
-        ...(notification.action ? [{ text: notification.action, onPress: () => {} }] : [])
-      ]
-    );
+    if (notification.type === 'SPLIT_BILL_REQUEST') {
+      Alert.alert(
+        notification.title,
+        notification.message,
+        [
+          { text: 'Decline', onPress: () => handleSplitBillResponse(notification, 'DECLINE') },
+          { text: 'Accept', onPress: () => handleSplitBillResponse(notification, 'ACCEPT') }
+        ]
+      );
+    } else {
+      Alert.alert(
+        notification.title,
+        notification.message,
+        [
+          { text: 'OK' },
+          ...(notification.action ? [{ text: notification.action, onPress: () => {} }] : [])
+        ]
+      );
+    }
+  };
+
+  const handleSplitBillResponse = async (notification: any, response: 'ACCEPT' | 'DECLINE') => {
+    try {
+      // This would need the split bill request ID, which we'd need to extract from the notification
+      // For now, we'll show a placeholder response
+      Alert.alert(
+        'Response Sent',
+        `You ${response.toLowerCase()}ed the split bill request.`
+      );
+    } catch (error) {
+      console.error('Failed to respond to split bill request:', error);
+      Alert.alert('Error', 'Failed to respond to split bill request.');
+    }
   };
 
   const markAllAsRead = () => {
@@ -239,10 +311,11 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
   };
 
   const filters = [
-    { key: 'all', label: 'All', count: notifications.length },
+    { key: 'all', label: 'All', count: allNotifications.length },
     { key: 'unread', label: 'Unread', count: unreadCount },
-    { key: 'high', label: 'High Priority', count: notifications.filter(n => n.priority === 'high').length },
-    { key: 'transaction', label: 'Transactions', count: notifications.filter(n => n.type === 'transaction').length },
+    { key: 'high', label: 'High Priority', count: allNotifications.filter(n => n.priority === 'high').length },
+    { key: 'transaction', label: 'Transactions', count: allNotifications.filter(n => n.type === 'transaction').length },
+    { key: 'split_bill', label: 'Split Bills', count: allNotifications.filter(n => n.type === 'SPLIT_BILL_REQUEST').length },
   ];
 
   if (isLoading) {
