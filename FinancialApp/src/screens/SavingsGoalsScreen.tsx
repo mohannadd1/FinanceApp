@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 
 const { width } = Dimensions.get('window');
 
@@ -202,22 +203,24 @@ const SavingsGoalsScreen: React.FC<SavingsGoalsScreenProps> = ({ onBack }) => {
     { key: 'paused', label: 'Paused' },
   ];
 
+  const SafeAreaWrapper = Platform.OS === 'web' ? View : SafeAreaView;
+
   if (isLoading) {
     return (
-      <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <SafeAreaWrapper style={styles.safeArea}>
           <View style={styles.loadingContainer}>
             <MaterialIcons name="savings" size={48} color="#fff" />
             <Text style={styles.loadingText}>Loading savings goals...</Text>
           </View>
-        </SafeAreaView>
+        </SafeAreaWrapper>
       </LinearGradient>
     );
   }
 
   return (
-    <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+      <SafeAreaWrapper style={styles.safeArea}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onBack} style={styles.backButton}>
@@ -412,7 +415,7 @@ const SavingsGoalsScreen: React.FC<SavingsGoalsScreenProps> = ({ onBack }) => {
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </SafeAreaWrapper>
     </LinearGradient>
   );
 };
@@ -423,12 +426,15 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    ...(Platform.OS === 'web' && {
+      paddingTop: 20,
+    }),
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1e3a8a',
+    backgroundColor: '#3B82F6',
   },
   loadingText: {
     color: '#fff',

@@ -120,3 +120,4 @@ Users created:
 - ✅ Login succeeds with demo users
 - ✅ User data loads from database
 - ✅ Account balances display correctly
+

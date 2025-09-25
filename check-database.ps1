@@ -60,3 +60,4 @@ if ($LASTEXITCODE -eq 0) {
 
 Write-Host ""
 Write-Host "Database check completed!" -ForegroundColor Green
+

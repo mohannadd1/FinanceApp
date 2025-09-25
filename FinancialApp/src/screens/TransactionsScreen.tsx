@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import apiService, { Transaction, Contact } from '../services/api';
 import ContactSelectionModal from '../components/ContactSelectionModal';
+import { useTheme } from '../contexts/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -24,6 +25,7 @@ interface TransactionsScreenProps {
 // Transaction interface is now imported from api.ts
 
 const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
+  const { colors } = useTheme();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -237,8 +239,10 @@ const TransactionsScreen: React.FC<TransactionsScreenProps> = ({ onBack }) => {
 
   return (
     <LinearGradient
-      colors={['#1e3a8a', '#1e40af']}
+      colors={colors.gradient as [string, string, ...string[]]}
       style={styles.container}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
     >
       <ScrollView
         style={styles.scrollView}
@@ -308,7 +312,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1e3a8a',
+    backgroundColor: '#3B82F6',
   },
   loadingText: {
     color: '#fff',

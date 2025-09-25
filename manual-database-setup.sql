@@ -100,3 +100,4 @@ SELECT id, user_id, name, type, balance FROM accounts;
 
 SELECT 'Transactions:' as info;
 SELECT id, user_id, account_id, txn_type, category, amount, description FROM transactions;
+

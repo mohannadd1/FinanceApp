@@ -25,10 +25,11 @@ const AuthNavigator: React.FC = () => {
 
   const checkAuthStatus = async () => {
     try {
-      const authenticated = await apiService.isAuthenticated();
-      if (authenticated) {
-        setCurrentScreen('landing');
-      }
+      // Always start with login screen - don't auto-redirect to landing
+      // const authenticated = await apiService.isAuthenticated();
+      // if (authenticated) {
+      //   setCurrentScreen('landing');
+      // }
     } catch (error) {
       console.error('Auth check failed:', error);
     } finally {
@@ -48,8 +49,17 @@ const AuthNavigator: React.FC = () => {
     setCurrentScreen('landing');
   };
 
-  const handleLogout = () => {
-    setCurrentScreen('login');
+  const handleLogout = async () => {
+    try {
+      // Clear stored token and user data
+      await apiService.removeStoredToken();
+      console.log('User logged out successfully');
+      setCurrentScreen('login');
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Still navigate to login even if token clearing fails
+      setCurrentScreen('login');
+    }
   };
 
   const navigateToBalance = () => {
@@ -183,7 +193,7 @@ const AuthNavigator: React.FC = () => {
   if (currentScreen === 'settings') {
     return (
       <View style={styles.container}>
-        <SettingsScreen onBack={navigateBack} />
+        <SettingsScreen onBack={navigateBack} onLogout={handleLogout} />
       </View>
     );
   }

@@ -3,7 +3,9 @@ import { Platform } from 'react-native';
 function resolveApiBaseUrl(): string {
   // Use actual IP address for mobile development
   // Replace with your machine's IP address
-  const DEV_IP = '172.20.10.8'; // Your machine's IP address
+  //const DEV_IP = '192.168.1.14';
+  const DEV_IP = '172.20.10.3';
+   // Your machine's IP address
   const DEV_PORT = '8080';
   
   if (__DEV__) {

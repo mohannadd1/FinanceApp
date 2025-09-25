@@ -221,8 +221,10 @@ const TransferScreen: React.FC<TransferScreenProps> = ({ onBack }) => {
 
   return (
     <LinearGradient
-      colors={['#1e3a8a', '#1e40af']}
+      colors={['#3B82F6', '#A7F3D0', '#8B5CF6']}
       style={styles.container}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
     >
       <ScrollView
         style={styles.scrollView}

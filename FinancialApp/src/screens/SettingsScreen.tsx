@@ -12,6 +12,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
+import apiService from '../services/api';
+import webAlert from '../utils/webAlert';
 
 const { width } = Dimensions.get('window');
 
@@ -28,15 +31,29 @@ interface SettingsItem {
 
 interface SettingsScreenProps {
   onBack: () => void;
+  onLogout?: () => void;
 }
 
-const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
+const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack, onLogout }) => {
   const [settings, setSettings] = useState<SettingsItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [userInfo, setUserInfo] = useState<{ email: string; username: string; phoneNumber: string } | null>(null);
 
   useEffect(() => {
     loadSettings();
+    loadUserInfo();
   }, []);
+
+  const loadUserInfo = async () => {
+    try {
+      const user = await apiService.getStoredUserInfo();
+      if (user) {
+        setUserInfo(user);
+      }
+    } catch (error) {
+      console.log('Failed to load user info:', error);
+    }
+  };
 
   const loadSettings = async () => {
     setIsLoading(true);
@@ -203,27 +220,101 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
   const handlePress = (item: SettingsItem) => {
     if (item.type === 'action') {
       if (item.id === 'logout') {
-        Alert.alert(
+        webAlert(
           'Sign Out',
           'Are you sure you want to sign out?',
           [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign Out', style: 'destructive', onPress: () => {} }
+            { 
+              text: 'Sign Out', 
+              style: 'destructive', 
+              onPress: async () => {
+                try {
+                  // Clear stored token and user data
+                  await apiService.removeStoredToken();
+                  console.log('User logged out successfully');
+                  // Call the logout handler from parent component
+                  if (onLogout) {
+                    onLogout();
+                  }
+                } catch (error) {
+                  console.error('Logout error:', error);
+                  webAlert('Error', 'Failed to sign out properly. Please try again.');
+                }
+              }
+            }
           ]
         );
       } else if (item.id === 'feedback') {
-        Alert.alert(
+        webAlert(
           'Send Feedback',
           'Thank you for your interest in providing feedback. This feature will be available soon.',
           [{ text: 'OK' }]
         );
       }
     } else if (item.type === 'navigation') {
-      Alert.alert(
-        item.title,
-        `Navigate to ${item.title} screen. This feature will be implemented soon.`,
-        [{ text: 'OK' }]
-      );
+      // Handle specific navigation items
+      if (item.id === 'profile') {
+        webAlert(
+          'Profile Information',
+          'Profile management feature will be available in the next update.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'security') {
+        webAlert(
+          'Security Settings',
+          'Security settings including password change and PIN setup will be available soon.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'notifications') {
+        webAlert(
+          'Notification Preferences',
+          'You can manage notification settings from the Notifications screen.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'language') {
+        webAlert(
+          'Language Settings',
+          'Language selection will be available in the next update.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'currency') {
+        webAlert(
+          'Currency Settings',
+          'Currency selection will be available in the next update.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'data-usage') {
+        webAlert(
+          'Data Usage',
+          'Data usage statistics will be available in the next update.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'account-limits') {
+        webAlert(
+          'Account Limits',
+          'Account limit management will be available in the next update.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'help') {
+        webAlert(
+          'Help & Support',
+          'For support, please contact us at support@egyptbank.com or call +20 123 456 7890.',
+          [{ text: 'OK' }]
+        );
+      } else if (item.id === 'about') {
+        webAlert(
+          'About EgyptBank',
+          'EgyptBank Mobile App\nVersion 1.0.0\n\n© 2024 EgyptBank. All rights reserved.\n\nBuilt with React Native and Expo.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        webAlert(
+          item.title,
+          `${item.title} feature will be implemented soon.`,
+          [{ text: 'OK' }]
+        );
+      }
     }
   };
 
@@ -298,22 +389,24 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
     },
   ];
 
+  const SafeAreaWrapper = Platform.OS === 'web' ? View : SafeAreaView;
+
   if (isLoading) {
     return (
-      <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <SafeAreaWrapper style={styles.safeArea}>
           <View style={styles.loadingContainer}>
             <MaterialIcons name="settings" size={48} color="#fff" />
             <Text style={styles.loadingText}>Loading settings...</Text>
           </View>
-        </SafeAreaView>
+        </SafeAreaWrapper>
       </LinearGradient>
     );
   }
 
   return (
-    <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+      <SafeAreaWrapper style={styles.safeArea}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onBack} style={styles.backButton}>
@@ -337,9 +430,15 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
                 <MaterialIcons name="person" size={32} color="#1e40af" />
               </View>
               <View style={styles.profileDetails}>
-                <Text style={styles.profileName}>Ahmed Hassan</Text>
-                <Text style={styles.profileEmail}>ahmed.hassan@example.com</Text>
-                <Text style={styles.profilePhone}>+20 123 456 7890</Text>
+                <Text style={styles.profileName}>
+                  {userInfo?.username || 'User'}
+                </Text>
+                <Text style={styles.profileEmail}>
+                  {userInfo?.email || 'user@example.com'}
+                </Text>
+                <Text style={styles.profilePhone}>
+                  {userInfo?.phoneNumber || '+20 123 456 7890'}
+                </Text>
                 <View style={styles.profileStatus}>
                   <View style={styles.statusDot} />
                   <Text style={styles.statusText}>Account Active</Text>
@@ -365,7 +464,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ onBack }) => {
             <Text style={styles.copyrightText}>© 2024 EgyptBank. All rights reserved.</Text>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </SafeAreaWrapper>
     </LinearGradient>
   );
 };
@@ -376,12 +475,15 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    ...(Platform.OS === 'web' && {
+      paddingTop: 20,
+    }),
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1e3a8a',
+    backgroundColor: '#3B82F6',
   },
   loadingText: {
     color: '#fff',

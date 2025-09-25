@@ -14,6 +14,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
+import webAlert from '../utils/webAlert';
+import { useTheme } from '../contexts/ThemeContext';
+import { useToast } from '../components/ToastManager';
 
 interface LoginForm {
   email: string;
@@ -26,6 +29,8 @@ interface LoginScreenProps {
 }
 
 const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSuccess }) => {
+  const { theme, toggleTheme, colors } = useTheme();
+  const { showSuccess, showError, showWarning, showInfo } = useToast();
   const [formData, setFormData] = useState<LoginForm>({
     email: '',
     password: '',
@@ -34,7 +39,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
   const [isLoading, setIsLoading] = useState(false);
   const [isEmailFocused, setIsEmailFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
 
   const handleInputChange = (field: keyof LoginForm, value: string) => {
     setFormData(prev => ({
@@ -45,15 +49,15 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
 
   const validateForm = (): boolean => {
     if (!formData.email.trim()) {
-      Alert.alert('Error', 'Please enter your email address');
+      showError('Please enter your email address', 'Email Required');
       return false;
     }
     if (!formData.password.trim()) {
-      Alert.alert('Error', 'Please enter your password');
+      showError('Please enter your password', 'Password Required');
       return false;
     }
     if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      Alert.alert('Error', 'Please enter a valid email address');
+      showError('Please enter a valid email address', 'Invalid Email');
       return false;
     }
     return true;
@@ -93,17 +97,20 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
       
       console.log('Token stored, calling onLoginSuccess');
       setIsLoading(false);
-      Alert.alert('Success', `Welcome back, ${response.username}!`);
+      showSuccess(`Welcome back, ${response.username}!`, 'Login Successful');
       onLoginSuccess();
     } catch (error) {
       console.error('Login error:', error);
       setIsLoading(false);
-      Alert.alert('Error', error instanceof Error ? error.message : 'Login failed. Please check your credentials and try again.');
+      showError(
+        error instanceof Error ? error.message : 'Login failed. Please check your credentials and try again.',
+        'Login Failed'
+      );
     }
   };
 
   const handleForgotPassword = () => {
-    Alert.alert('Forgot Password', 'Password reset functionality will be implemented');
+    showInfo('Password reset functionality will be implemented', 'Forgot Password');
   };
 
   const handleDemoLogin = async (user: 'ahmed' | 'mohannad') => {
@@ -147,12 +154,12 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
       
       console.log('Demo token stored, calling onLoginSuccess');
       setIsLoading(false);
-      Alert.alert('Success', `Welcome back, ${response.username}!`);
+      showSuccess(`Welcome back, ${response.username}!`, 'Demo Login Successful');
       onLoginSuccess();
     } catch (error) {
       console.error('Demo login error:', error);
       setIsLoading(false);
-      Alert.alert('Error', 'Demo login failed. Please check if the backend is running and try again.');
+      showError('Demo login failed. Please check if the backend is running and try again.', 'Demo Login Failed');
     }
   };
 
@@ -164,7 +171,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient
-        colors={['#3B82F6', '#A7F3D0', '#8B5CF6']}
+        colors={colors.gradient as any}
         style={styles.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -183,13 +190,13 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onNavigateToSignUp, onLoginSu
             <View style={styles.header}>
               <TouchableOpacity 
                 style={styles.darkModeToggle}
-                onPress={() => setIsDarkMode(!isDarkMode)}
-                accessibilityLabel={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+                onPress={toggleTheme}
+                accessibilityLabel={theme === 'dark' ? "Switch to light mode" : "Switch to dark mode"}
                 accessibilityHint="Toggle between light and dark theme"
                 accessibilityRole="button"
               >
                 <MaterialIcons 
-                  name={isDarkMode ? 'light-mode' : 'dark-mode'} 
+                  name={theme === 'dark' ? 'light-mode' : 'dark-mode'} 
                   size={24} 
                   color="#6D28D9" 
                 />

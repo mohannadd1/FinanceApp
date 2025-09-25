@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
+import { Platform } from 'react-native';
 import apiService, { Account } from '../services/api';
+import { useTheme } from '../contexts/ThemeContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -21,6 +23,7 @@ interface BalanceScreenProps {
 // Account interface is now imported from api.ts
 
 const BalanceScreen: React.FC<BalanceScreenProps> = ({ onBack }) => {
+  const { colors } = useTheme();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,6 +89,8 @@ const BalanceScreen: React.FC<BalanceScreenProps> = ({ onBack }) => {
     <LinearGradient
       colors={['#1e3a8a', '#1e40af']}
       style={styles.container}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
     >
       <ScrollView
         style={styles.scrollView}
@@ -155,7 +160,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1e3a8a',
+    backgroundColor: '#3B82F6',
   },
   loadingText: {
     color: '#fff',

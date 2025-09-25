@@ -14,6 +14,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import apiService from '../services/api';
+import webAlert from '../utils/webAlert';
+import { useTheme } from '../contexts/ThemeContext';
+import { useToast } from '../components/ToastManager';
 
 interface SignUpForm {
   username: string;
@@ -29,6 +32,8 @@ interface SignUpScreenProps {
 }
 
 const SignUpScreen: React.FC<SignUpScreenProps> = ({ onNavigateToLogin, onSignUpSuccess }) => {
+  const { colors } = useTheme();
+  const { showSuccess, showError } = useToast();
   const [formData, setFormData] = useState<SignUpForm>({
     username: '',
     email: '',
@@ -49,27 +54,27 @@ const SignUpScreen: React.FC<SignUpScreenProps> = ({ onNavigateToLogin, onSignUp
 
   const validateForm = (): boolean => {
     if (!formData.username.trim()) {
-      Alert.alert('Error', 'Please enter your username');
+      showError('Please enter your username', 'Username Required');
       return false;
     }
     if (!formData.email.trim()) {
-      Alert.alert('Error', 'Please enter your email address');
+      showError('Please enter your email address', 'Email Required');
       return false;
     }
     if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      Alert.alert('Error', 'Please enter a valid email address');
+      showError('Please enter a valid email address', 'Invalid Email');
       return false;
     }
     if (!formData.password.trim()) {
-      Alert.alert('Error', 'Please enter a password');
+      showError('Please enter a password', 'Password Required');
       return false;
     }
     if (formData.password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters long');
+      showError('Password must be at least 6 characters long', 'Password Too Short');
       return false;
     }
     if (formData.password !== formData.confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
+      showError('Passwords do not match', 'Password Mismatch');
       return false;
     }
     return true;
@@ -92,19 +97,19 @@ const SignUpScreen: React.FC<SignUpScreenProps> = ({ onNavigateToLogin, onSignUp
       await apiService.storeToken(response.token);
       
       setIsLoading(false);
-      Alert.alert(
-        'Success', 
+      showSuccess(
         `Welcome to FinanceApp, ${response.username}! Your account has been created successfully.`,
-        [
-          {
-            text: 'OK',
-            onPress: onSignUpSuccess
-          }
-        ]
+        'Account Created'
       );
+      setTimeout(() => {
+        onSignUpSuccess();
+      }, 2000); // Give user time to read the success message
     } catch (error) {
       setIsLoading(false);
-      Alert.alert('Error', error instanceof Error ? error.message : 'Sign up failed');
+      showError(
+        error instanceof Error ? error.message : 'Sign up failed',
+        'Sign Up Failed'
+      );
     }
   };
 
@@ -115,8 +120,10 @@ const SignUpScreen: React.FC<SignUpScreenProps> = ({ onNavigateToLogin, onSignUp
   return (
     <SafeAreaView style={styles.container}>
       <LinearGradient
-        colors={['#1e3a8a', '#1e40af']}
+        colors={colors.gradient as any}
         style={styles.gradient}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

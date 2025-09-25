@@ -1,5 +1,6 @@
 server:
   port: 8080
+  address: 0.0.0.0
   servlet:
     context-path: /api
 
@@ -8,7 +9,7 @@ spring:
     name: financial-backend
   
   datasource:
-    url: jdbc:postgresql://localhost:5433/fapp
+    url: jdbc:postgresql://localhost:5432/fapp
     username: postgres
     password: password
     driver-class-name: org.postgresql.Driver

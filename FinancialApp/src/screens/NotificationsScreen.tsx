@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialIcons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Platform } from 'react-native';
 import apiService, { Notification as ApiNotification } from '../services/api';
 
 const { width } = Dimensions.get('window');
@@ -51,9 +52,12 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
         const apiResponse = await apiService.getNotifications();
         if (apiResponse.success && apiResponse.data) {
           setApiNotifications(apiResponse.data);
+          console.log('Loaded API notifications:', apiResponse.data.length);
         }
       } catch (apiError) {
-        console.log('API notifications failed, using mock data:', apiError);
+        console.log('API notifications not available, using mock data only');
+        // Don't show error to user, just use mock data
+        setApiNotifications([]);
       }
       
       // Load mock notifications (keeping existing ones for demo)
@@ -247,7 +251,13 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
             )
           );
         } catch (error) {
-          console.error('Failed to mark notification as read:', error);
+          console.log('Failed to mark API notification as read, marking locally:', error);
+          // Mark locally even if API fails
+          setApiNotifications(prev => 
+            prev.map(n => 
+              n.id.toString() === notification.id ? { ...n, isRead: true } : n
+            )
+          );
         }
       } else {
         setNotifications(prev => 
@@ -318,22 +328,24 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
     { key: 'split_bill', label: 'Split Bills', count: allNotifications.filter(n => n.type === 'SPLIT_BILL_REQUEST').length },
   ];
 
+  const SafeAreaWrapper = Platform.OS === 'web' ? View : SafeAreaView;
+
   if (isLoading) {
     return (
-      <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-        <SafeAreaView style={styles.safeArea}>
+      <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+        <SafeAreaWrapper style={styles.safeArea}>
           <View style={styles.loadingContainer}>
             <MaterialIcons name="notifications" size={48} color="#fff" />
             <Text style={styles.loadingText}>Loading notifications...</Text>
           </View>
-        </SafeAreaView>
+        </SafeAreaWrapper>
       </LinearGradient>
     );
   }
 
   return (
-    <LinearGradient colors={['#1e3a8a', '#1e40af']} style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+    <LinearGradient colors={['#3B82F6', '#A7F3D0', '#8B5CF6']} style={styles.container} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
+      <SafeAreaWrapper style={styles.safeArea}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onBack} style={styles.backButton}>
@@ -493,7 +505,7 @@ const NotificationsScreen: React.FC<NotificationsScreenProps> = ({ onBack }) => 
             </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </SafeAreaWrapper>
     </LinearGradient>
   );
 };
@@ -504,12 +516,15 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
+    ...(Platform.OS === 'web' && {
+      paddingTop: 20,
+    }),
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#1e3a8a',
+    backgroundColor: '#3B82F6',
   },
   loadingText: {
     color: '#fff',

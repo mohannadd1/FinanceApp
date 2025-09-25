@@ -42,3 +42,4 @@ Write-Host "1. Ahmed Hassan (ahmed@example.com) - Password: password123" -Foregr
 Write-Host "2. Mohannad Kotb (mohannd@gmail.com) - Password: password123" -ForegroundColor White
 Write-Host ""
 Write-Host "You can now test the login functionality!" -ForegroundColor Green
+

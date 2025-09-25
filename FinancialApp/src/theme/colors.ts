@@ -6,4 +6,3 @@ export const Colors = {
 
 export type AppColors = typeof Colors;
 
-
